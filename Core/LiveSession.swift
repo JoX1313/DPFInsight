@@ -64,6 +64,9 @@ struct LiveSession {
     var software = ""
     var status = RegenState.unknown
     var trigger: Double?
+    var meanKm: Int?
+    var meanMinutes: Int?
+    var supportedFields = [ELMCommand: Int]()
     var samples = [Metric: Sample]()
     var results = [ELMCommand: String]()
     var attemptsByCommand = [ELMCommand: Int]()
@@ -83,6 +86,7 @@ struct LiveSession {
             line += " OK=\(successes[cmd] ?? 0)/\(total)"
             if let error = lastFailure[cmd] { line += " lastError=" + error }
         }
+        if let fields = supportedFields[cmd] { line += String(format: " fields=%02X", fields) }
         return line
     }
     var running: Bool { phase == .probing || phase == .running }
@@ -93,7 +97,7 @@ struct LiveSession {
     }
     var report: String {
         // Only fixed identifiers and outcome categories. Never include vehicle or network identifiers.
-        (["DPF Insight 0.7.0",bus.rawValue,profile.rawValue, "Requested " + requestedProfile.rawValue] +
+        (["DPF Insight 0.7.1",bus.rawValue,profile.rawValue, "Requested " + requestedProfile.rawValue] +
             results.keys.sorted { $0.rawValue < $1.rawValue }.map { reportLine($0) })
             .joined(separator: "\n")
     }
@@ -106,7 +110,10 @@ struct LiveSession {
     }
     mutating func apply(_ cmd: ELMCommand, _ value: DPFResult) {
         samples = samples.filter { $0.value.command != cmd }
-        if cmd == .regen { status = .unknown; trigger = nil }
+        if cmd == .regen { status = .unknown; trigger = nil; meanKm = nil; meanMinutes = nil }
+        if cmd == .regen || cmd == .egr {
+            supportedFields[cmd] = value.valid == 1 ? Int(value.mask) : nil
+        }
         guard value.valid == 1 else { return }
         let x = value.first
         func put(_ key: Metric, _ number: Double) { samples[key] = Sample(value: number, command: cmd) }
@@ -144,6 +151,8 @@ struct LiveSession {
                 else if value.mask & 2 == 0 { status = .unspecified }
                 else { status = Int(x) & 2 == 0 ? .passive : .active }
             }
+            if value.mask & 32 != 0 { meanMinutes = Int(value.meanMinutes) }
+            if value.mask & 64 != 0 { meanKm = Int(value.meanKm) }
             if value.mask & 16 != 0 { trigger = value.second }
         default: break
         }
@@ -183,7 +192,10 @@ extension AdapterLink {
     }
     private func failureLabel(_ code: UInt32, _ reply: String) -> String {
         if reply == "—" { return "N/A" }
-        let bytes = reply.filter { !$0.isWhitespace }
+        var bytes = reply.filter { !$0.isWhitespace }
+        while bytes.count > 6 && code > 0xFFFF && bytes.hasPrefix("7F2278") {
+            bytes.removeFirst(6)
+        }
         let prefix = code > 0xFFFF ? "7F22" : "7F01"
         if bytes.count == 6, bytes.hasPrefix(prefix), let nrc = UInt8(bytes.suffix(2), radix: 16) {
             return String(format: "NRC %02X", Int(nrc))
@@ -192,7 +204,11 @@ extension AdapterLink {
         guard length > 0 else {
             // Only structural categories, never copy raw ECU data into a shared report.
             let kind: String
-            if bytes.contains(":") { kind = "MULTILINE" }
+            if bytes.contains(":") {
+                let rows = bytes.split(separator: ":", omittingEmptySubsequences: false)
+                let sizes = rows.prefix(10).map { String($0.count) }.joined(separator: "/")
+                kind = "MULTILINE segments=" + sizes
+            }
             else if !bytes.allSatisfy({ $0.isHexDigit }) { kind = "TEXT" }
             else if bytes.hasPrefix("7F") { kind = "NEGATIVE" }
             else if bytes.hasPrefix(String(format: code > 0xFFFF ? "%06X" : "%04X", code)) { kind = "ECHO" }
@@ -200,7 +216,8 @@ extension AdapterLink {
             else { kind = "OTHER" }
             return "FORMAT " + kind + " n=" + String(bytes.count)
         }
-        if (code == 0x018B || code == 0x017A) && length == 7 ||
+        if code == 0x22179C && length == 2 { return "OUT OF RANGE" }
+        if (code == 0x018B || code == 0x0169 || code == 0x017A) && length == 7 ||
            code == 0x017C && length == 9 { return "NO FIELD" }
         return "FORMAT " + String(length) + " B"
     }
@@ -352,13 +369,17 @@ extension AdapterLink {
             if live.profile != .standard && !checkedExtras {
                 checkedExtras = true
                 checkMissing = live.profile.extra.filter { live.results[$0] != nil && !accepted.contains($0) }
-                if !accepted.contains(.regen) { checkMissing.append(.regen) }
+                for optional in [ELMCommand.temps, .oil, .egr, .regen] where !accepted.contains(optional) {
+                    if optional == .temps && (live.samples[.inlet] != nil || live.samples[.outlet] != nil) { continue }
+                    if optional == .oil && live.samples[.oil] != nil { continue }
+                    checkMissing.insert(optional, at: 0)
+                }
                 if !accepted.contains(.delta) { checkMissing.append(.delta) }
             }
             // One more check for each missing auxiliary reading, spread over time.
             if ticks.isMultiple(of: 2), !checkMissing.isEmpty {
                 let cmd = checkMissing.removeFirst()
-                if [ELMCommand.oilVAG,.oilEngine,.oilAlt].contains(cmd) && live.samples[.oil] != nil { continue }
+                if [ELMCommand.oilVAG,.oilEngine,.oilAlt,.oil].contains(cmd) && live.samples[.oil] != nil { continue }
                 let result = try await query(cmd)
                 if result.valid == 1 {
                     accepted.append(cmd)
@@ -381,7 +402,7 @@ extension AdapterLink {
             if received { observeCycle() }
             misses = received ? 0 : misses + 1
             if misses >= 4 {
-                live.samples.removeAll(); live.status = .unknown; live.trigger = nil
+                live.samples.removeAll(); live.status = .unknown; live.trigger = nil; live.meanKm = nil; live.meanMinutes = nil
                 live.likely = false
                 live.observableMinutes = nil
                 live.estimatedLoad = nil

@@ -7,7 +7,7 @@ int main(void) {
     assert(a.valid && a.mask==18 && a.first==100 && a.second==20);
     assert(!dpf_decode(0x0169,"41690000FF00003300").valid);
     assert(dpf_decode(0x018B,"009 0:418B03030000 1:00000000000000").valid);
-    assert(!dpf_decode(0x018B,"009 0:418B03030000 1:00000011111111").valid);
+    assert(!dpf_decode(0x018B,"009 0:418B03030000 1:00000011112211").valid);
     for(int i=0;i<4;i++){
         char reply[32];
         snprintf(reply,sizeof reply,"418B03%02X0000000000",i);

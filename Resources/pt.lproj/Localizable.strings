@@ -192,3 +192,5 @@
 "Dystans · 3 vs 3" = "Distância · 3 vs 3";
 "Próg sadzy" = "Limiar de fuligem";
 "guide.reference" = "Massa de fuligem verificada ao iniciar, em gramas. Não é o limite de cinzas. Auto usa o histórico.";
+"Średni dystans między regeneracjami · ECU" = "Distância média entre regenerações · ECU";
+"Średni czas między regeneracjami · ECU" = "Tempo médio entre regenerações · ECU";

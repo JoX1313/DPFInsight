@@ -41,6 +41,12 @@ struct LivePanel: View {
                     Label(LocalizedStringKey(live.statusTitle),
                           systemImage: live.status == .active ? "flame.fill" : "gauge.with.dots.needle.50percent")
                         .font(.title3.bold())
+                    if let km = live.meanKm {
+                        LabeledContent("Średni dystans między regeneracjami · ECU", value: String(km) + " km")
+                    }
+                    if let minutes = live.meanMinutes {
+                        LabeledContent("Średni czas między regeneracjami · ECU", value: String(minutes) + " min")
+                    }
                     if let trigger = live.trigger {
                         LabeledContent("Próg regeneracji · PID 8B", value: (trigger/100).formatted(.percent.precision(.fractionLength(0))))
                         ProgressView(value: trigger, total: 100)

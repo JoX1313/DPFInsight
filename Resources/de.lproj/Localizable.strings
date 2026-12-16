@@ -192,3 +192,5 @@
 "Dystans · 3 vs 3" = "Strecke · 3 vs 3";
 "Próg sadzy" = "Rußschwelle";
 "guide.reference" = "Nur bestätigte Rußmasse bei Regenerationsbeginn in Gramm. Keine Aschegrenze. Auto nutzt den Verlauf.";
+"Średni dystans między regeneracjami · ECU" = "Mittlere Strecke zwischen Regenerationen · ECU";
+"Średni czas między regeneracjami · ECU" = "Mittlere Zeit zwischen Regenerationen · ECU";

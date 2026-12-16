@@ -192,3 +192,5 @@
 "Dystans · 3 vs 3" = "Distance · 3 vs 3";
 "Próg sadzy" = "Seuil de suie";
 "guide.reference" = "Masse de suie vérifiée au début du cycle en grammes. Pas la limite de cendres. Auto utilise l’historique.";
+"Średni dystans między regeneracjami · ECU" = "Distance moyenne entre régénérations · ECU";
+"Średni czas między regeneracjami · ECU" = "Temps moyen entre régénérations · ECU";

@@ -192,3 +192,5 @@
 "Dystans · 3 vs 3" = "Distancia · 3 vs 3";
 "Próg sadzy" = "Umbral de hollín";
 "guide.reference" = "Masa de hollín verificada al inicio en gramos. No es el límite de ceniza. Auto usa el historial.";
+"Średni dystans między regeneracjami · ECU" = "Distancia media entre regeneraciones · ECU";
+"Średni czas między regeneracjami · ECU" = "Tiempo medio entre regeneraciones · ECU";

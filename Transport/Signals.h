@@ -5,6 +5,7 @@ typedef struct {
     int valid;
     double first, second;
     int mask;
+    int meanMinutes, meanKm;
 } DPFResult;
 // request = 0x01xx or 0x22xxxx. Accept CAF1, headers off, with or without spaces.
 DPFResult dpf_decode(uint32_t request, const char *response);

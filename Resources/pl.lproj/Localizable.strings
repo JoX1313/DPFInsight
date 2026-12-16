@@ -192,3 +192,5 @@
 "Dystans · 3 vs 3" = "Zmiana średniego dystansu · ostatnie 3 cykle względem poprzednich 3";
 "Próg sadzy" = "Próg sadzy";
 "guide.reference" = "Tylko potwierdzona masa sadzy na początku regeneracji w gramach. To punkt odniesienia dla szacunku, a nie limit popiołu. Auto przywraca wyliczenie na podstawie historii.";
+"Średni dystans między regeneracjami · ECU" = "Średni dystans między regeneracjami · ECU";
+"Średni czas między regeneracjami · ECU" = "Średni czas między regeneracjami · ECU";

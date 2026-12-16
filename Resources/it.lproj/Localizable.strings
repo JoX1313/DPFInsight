@@ -192,3 +192,5 @@
 "Dystans · 3 vs 3" = "Distanza · 3 vs 3";
 "Próg sadzy" = "Soglia di fuliggine";
 "guide.reference" = "Massa di fuliggine verificata a inizio ciclo in grammi. Non il limite ceneri. Auto usa la cronologia.";
+"Średni dystans między regeneracjami · ECU" = "Distanza media tra rigenerazioni · ECU";
+"Średni czas między regeneracjami · ECU" = "Tempo medio tra rigenerazioni · ECU";

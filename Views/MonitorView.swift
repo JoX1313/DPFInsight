@@ -212,7 +212,7 @@ struct LiveHero: View {
             }.font(.caption).foregroundStyle(.secondary)
             if let mass = live.number(.ash), let limit = live.number(.ashLimit), limit > 0 {
                 Divider()
-                LabeledContent("Masa popiołu", value: String(format: "%.1f / %.1f g   ·   %.0f%%", mass, limit, mass*100/limit))
+                LabeledContent("Masa popiołu", value: String(format: "%.1f / %.1f g   ·   %.0f%%", locale: Locale.current, mass, limit, mass*100/limit))
                     .font(.subheadline.monospacedDigit())
                 ProgressView(value: min(1,mass/limit)).tint(Color.amber)
             }

@@ -192,3 +192,5 @@
 "Dystans · 3 vs 3" = "Vzdálenost · 3 vs 3";
 "Próg sadzy" = "Práh sazí";
 "guide.reference" = "Pouze ověřená hmotnost sazí při zahájení v gramech. Ne limit popela. Auto využívá historii.";
+"Średni dystans między regeneracjami · ECU" = "Průměrná vzdálenost mezi regeneracemi · ECU";
+"Średni czas między regeneracjami · ECU" = "Průměrná doba mezi regeneracemi · ECU";

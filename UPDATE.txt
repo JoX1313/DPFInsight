@@ -1,9 +1,9 @@
-DPF Insight 0.7.0 | Windows 11 → Codemagic → iPhone
+DPF Insight 0.7.1 | Windows 11 → Codemagic → iPhone
 1. Rozpakuj ZIP. W GitHub Desktop wybierz DPFInsight → Repository → Show in Explorer. Zachowaj kopię własnych zmian.
-2. Skopiuj z rozpakowanego folderu App, Core, Views, Transport, Resources, Scripts, Tests, DPFInsight.xcodeproj, PROJECT_STATE.md, START.txt i UPDATE.txt bezpośrednio do folderu repozytorium. Zastąp pliki o tych samych nazwach. Zachowaj codemagic.yaml i .git.
-3. W Changes sprawdź nowe Core/Journal.swift, Views/Insights.swift, Tests/MonitorTests.c, Tests/Replay/main.swift, Scripts/test_history.sh i plik projektu Xcode. W Summary wpisz „Auto VAG 0.7.0” → Commit to main → Push origin.
+3. W Changes sprawdź pliki projektu i testy. W Summary wpisz „Odpowiedzi VAG 0.7.1” → Commit to main → Push origin.
+3. W Changes sprawdź nowe Core/Journal.swift, Views/Insights.swift, Tests/MonitorTests.c, Tests/Replay/main.swift, Scripts/test_history.sh i plik projektu Xcode. W Summary wpisz „Auto VAG 0.7.1” → Commit to main → Push origin.
 4. Codemagic → Applications → DPFInsight → Start new build → main → ten sam workflow co poprzednio → Start new build. Po sukcesie pobierz nowy plik .ipa z Artifacts.
-5. Zainstaluj przez Sideloadly jak poprzednio, z tym samym kontem i identyfikatorem aplikacji. Sprawdź w Ustawieniach aplikacji wersję 0.7.0.
+5. Zainstaluj przez Sideloadly jak poprzednio, z tym samym kontem i identyfikatorem aplikacji. Sprawdź w Ustawieniach aplikacji wersję 0.7.1.
 6. W Garażu dodaj i wybierz samochód przed pierwszą jazdą. Przy zmianie auta przełącz jego profil. Bez wyboru dane trafiają do wspólnego archiwum. Nazwa z garażu nie identyfikuje sterownika. Nie używaj wspólnej historii do porównywania różnych samochodów.
 7. Na postoju, w dieslu VAG włącz zapłon, zamknij inne aplikacje OBD. Jeśli vLinker nie połączy się automatycznie, wybierz Adapter OBD2 → Wyszukaj w pobliżu → vLinker. Przy Wi-Fi najpierw dołącz do sieci adaptera. Pozostaw Auto. Diagnostyka i zatrzymanie odczytu są w Ustawieniach. Tryb ręczny pojawia się po zatrzymaniu.
 8. Po minucie sprawdź Parametry → Pokaż niedostępne. Odłącz i połącz ponownie. W Ustawieniach → Raporty znajdziesz obie sesje. Otwórz każdą i udostępnij test. Raport nie zawiera pomiarów ani identyfikatorów auta.

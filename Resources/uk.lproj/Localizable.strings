@@ -192,3 +192,5 @@
 "Dystans · 3 vs 3" = "Відстань · 3 vs 3";
 "Próg sadzy" = "Поріг сажі";
 "guide.reference" = "Лише перевірена маса сажі на початку в грамах. Це не ліміт золи. Auto використовує історію.";
+"Średni dystans między regeneracjami · ECU" = "Середня відстань між регенераціями · ECU";
+"Średni czas między regeneracjami · ECU" = "Середній час між регенераціями · ECU";

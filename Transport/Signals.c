@@ -47,11 +47,13 @@ static int payload(uint32_t req,const char *s,uint8_t *b) {
         b[count++]=(uint8_t)(a*16+d);
         pos+=2;
     }
-    // Some CAF1 firmwares keep zero padding in the final numbered line.
+    // Some CAF1 firmwares keep padding in the final numbered line.
     if(len && count!=len) {
         int padded=6+7*((len-6+6)/7);
         if(count!=padded || count<len)return -1;
-        for(int i=len;i<count;i++)if(b[i]!=0)return -1;
+        // Only a complete final CAN row may extend beyond the declared length.
+        // CAF1 clones can expose the vehicle's nonzero filler.
+        for(int i=len+1;i<count;i++)if(b[i]!=b[len])return -1;
         count=len;
     }
     int uds=(req>>16)==0x22;
@@ -73,6 +75,7 @@ int dpf_identity(uint32_t req,const char *s,char *out,int capacity){
     uint8_t bytes[64];
     int n=payload(req,s,bytes);
     if(n<=0 || n>=capacity || n>20) return 0;
+    while(n && bytes[n-1]==0xff) n--;
     while(n && (bytes[n-1]==0 || bytes[n-1]==' ')) n--;
     int j=0;
     for(int i=0;i<n;i++){
@@ -107,8 +110,13 @@ DPFResult dpf_decode(uint32_t req,const char *s){
             r.first=u16(b+1)/10.0-40;
             r.second=u16(b+3)/10.0-40;break;
         case 0x018B:
-            if(n!=7 || !(b[0]&17))return r;
-            r.mask=b[0]&19;
+            if(n!=7 || !(b[0]&0x71) || (b[0]&0x80))return r;
+            r.mask=b[0]&0x73;
+            if((r.mask&32) && u16(b+3)!=65535) r.meanMinutes=(int)u16(b+3);
+            else r.mask &= ~32;
+            if((r.mask&64) && u16(b+5)!=65535) r.meanKm=(int)u16(b+5);
+            else r.mask &= ~64;
+            if(!(r.mask&0x71))return r;
             r.first=b[1]&3;
             r.second=b[2]*100.0/255;break;
         case 0x22114E: case 0x221ABE: case 0x222609:
@@ -139,7 +147,7 @@ DPFResult dpf_decode(uint32_t req,const char *s){
             if(n!=1 || b[0]==255)return r;
             r.first=b[0];break;
         case 0x0169:
-            if(n!=7 || !(b[0]&18))return r;
+            if(n!=7 || !(b[0]&18) || (b[0]&0xC0))return r;
             r.mask=b[0]&18;
             r.first=b[2]*100.0/255;
             r.second=b[5]*100.0/255;break;

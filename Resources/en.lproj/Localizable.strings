@@ -192,3 +192,5 @@
 "Dystans · 3 vs 3" = "Distance · 3 vs 3";
 "Próg sadzy" = "Soot threshold";
 "guide.reference" = "Use only a verified soot mass at regeneration start in grams. Not the ash limit. Auto uses history.";
+"Średni dystans między regeneracjami · ECU" = "Average distance between regenerations · ECU";
+"Średni czas między regeneracjami · ECU" = "Average time between regenerations · ECU";
