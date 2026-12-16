@@ -14,6 +14,13 @@ struct DemoFrame {
         let heat = burning ? min(1, (t - 60) / 5) : max(0, 1 - t / 8)
         let wave = sin(t / 3)
         switch metric {
+        case .egrA: return .number(18)
+        case .egrB: return .number(40)
+        case .pulse1: return .number(burning ? 0.41 : 0)
+        case .pulse2: return .number(burning ? 0.23 : 0)
+        case .pulse3: return .number(0)
+        case .rawDelta: return nil
+        case .engineType: return .text("DEMO · TDI")
         case .load: return .number(load)
         case .calculated: return .number(load * 0.235)
         case .measured: return .number(load * 0.21 + wave)

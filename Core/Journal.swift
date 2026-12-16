@@ -1,0 +1,275 @@
+import Foundation
+import AVFoundation
+
+struct Cycle: Codable, Identifiable {
+    var id = UUID()
+    var start: Date
+    var end: Date
+    var kind: String
+    var result = "Niepełne dane"
+    var initial: Double?
+    var final: Double?
+    var interval: Double?
+    var peak: Double?
+    var interruptions: Double?
+    var travelled: Double?
+    var observedStart = false
+    var estimatedStart: Bool?
+    var minutes: Double { max(0,end.timeIntervalSince(start)/60) }
+}
+
+struct ReadingPoint: Codable, Identifiable {
+    var id = UUID()
+    var date: Date
+    var soot: Double?
+    var ash: Double?
+    var temperature: Double?
+}
+
+struct ReportEntry: Codable, Identifiable {
+    var id = UUID()
+    var date: Date
+    var text: String
+}
+
+struct Ledger: Codable {
+    var referenceGrams: Double?
+    var points = [ReadingPoint]()
+    var cycles = [Cycle]()
+    var reports = [ReportEntry]()
+    var pending: Cycle?
+    var complete: [Cycle] { cycles.filter { $0.result == "Zakończona" && $0.observedStart } }
+    var threshold: Double? {
+        if let n = referenceGrams, n.isFinite && n >= 1 && n <= 1000 { return n }
+        let values = complete.filter { $0.kind == RegenState.active.rawValue }.prefix(10)
+            .compactMap { $0.initial }.filter { $0 > 0 }.sorted()
+        guard values.count >= 5, let low = values.first, let high = values.last,
+              high <= low * 1.4 else { return nil }
+        return values[values.count/2]
+    }
+    var intervals: [Double] {
+        cycles.filter {
+            $0.result == "Zakończona" && ($0.observedStart || $0.estimatedStart == true) &&
+                $0.kind != RegenState.passive.rawValue
+        }.compactMap { $0.interval }.filter { $0 > 0 }
+    }
+    func forecast(_ km: Double?) -> String? {
+        let data = intervals.prefix(10).sorted()
+        guard data.count >= 5, let km, let upper = data.last, km < upper else { return nil }
+        let lower = max(0, data[0] - km)
+        return "≈ " + String(Int(lower)) + "–" + String(Int(ceil(upper-km))) + " km"
+    }
+    var change: Int? {
+        let six = Array(intervals.prefix(6))
+        guard six.count == 6 else { return nil }
+        let before = six.suffix(3).reduce(0,+)
+        return Int(((six.prefix(3).reduce(0,+)/before - 1)*100).rounded())
+    }
+    static var demo: Ledger {
+        var book = Ledger()
+        let now = Date()
+        for i in 0..<10 {
+            let at = now.addingTimeInterval(-Double(i+1)*172800)
+            let km = Double([290,305,330,364,378,331,372,310,343,374][i])
+            book.cycles.append(Cycle(start: at, end: at.addingTimeInterval(840+Double(i)*24),
+                kind: RegenState.active.rawValue, result: "Zakończona", initial: 23+Double(i%3),
+                final: 4, interval: km, peak: 612, travelled: 14, observedStart: true))
+            for j in 0..<10 {
+                book.points.append(ReadingPoint(date: at.addingTimeInterval(Double(j-10)*300),
+                    soot: 5+Double(j)*2, ash: 28.4-Double(i)*0.1, temperature: j==9 ? 612 : 230+Double(j)*11))
+            }
+        }
+        book.points.sort { $0.date < $1.date }
+        return book
+    }
+}
+
+// One atomic, bounded local archive per garage UUID. No ECU identifiers in reports.
+struct Journal {
+    var ledger = Ledger()
+    var current: Cycle?
+    var vehicle = ""
+    var writeFailed = false
+    private var last: Date?
+    private var lastSave: Date?
+    private var previousStatus = RegenState.unknown
+    private var hotStart: Date?
+    private var seenLowerTemperature = false
+    private var initialHotSoot: Double?
+    private var coolStart: Date?
+    private var stoppedAt: Date?
+    private var missingAt: Date?
+    private var reportID = UUID()
+    static func removeArchive(for id: UUID) throws {
+        let path = URL.applicationSupportDirectory.appendingPathComponent("DPF-" + id.uuidString + ".json")
+        if FileManager.default.fileExists(atPath: path.path) { try FileManager.default.removeItem(at: path) }
+    }
+    private var url: URL {
+        let key = UUID(uuidString: vehicle)?.uuidString ?? "unassigned"
+        #if JOURNAL_REPLAY
+        return URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("test.json")
+        #else
+        return URL.applicationSupportDirectory.appendingPathComponent("DPF-" + key + ".json")
+        #endif
+    }
+    init() {
+        vehicle = UserDefaults.standard.string(forKey: "currentVehicle") ?? ""
+        if FileManager.default.fileExists(atPath: url.path) {
+            do {
+                ledger = try JSONDecoder().decode(Ledger.self, from: Data(contentsOf: url))
+                if let partial = ledger.pending { ledger.cycles.insert(partial, at: 0); ledger.pending = nil }
+            } catch { writeFailed = true }
+        }
+    }
+    mutating func save(_ live: LiveSession, at now: Date) {
+        if !live.results.isEmpty {
+            let item = ReportEntry(id: reportID, date: now, text: live.report)
+            if ledger.reports.first?.id == reportID { ledger.reports[0] = item }
+            else { ledger.reports.insert(item, at: 0) }
+        }
+        ledger.pending = current
+        ledger.reports = Array(ledger.reports.prefix(30))
+        ledger.cycles = Array(ledger.cycles.prefix(300))
+        if ledger.points.count > 6000 { ledger.points.removeFirst(ledger.points.count-6000) }
+        guard !writeFailed else { return }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            #if os(iOS)
+            try JSONEncoder().encode(ledger).write(to: url, options: [.atomic, .completeFileProtection])
+            #else
+            try JSONEncoder().encode(ledger).write(to: url, options: .atomic)
+            #endif
+            lastSave = now
+        } catch { writeFailed = true }
+    }
+    mutating func finish(_ live: LiveSession) {
+        if let item = current { ledger.cycles.insert(item, at: 0) }
+        current = nil
+        save(live, at: Date())
+        reportID = UUID()
+        stoppedAt = nil
+        missingAt = nil
+        last = nil
+        lastSave = nil
+        previousStatus = .unknown
+        hotStart = nil
+        coolStart = nil
+        initialHotSoot = nil
+        seenLowerTemperature = false
+    }
+    mutating func observe(_ live: LiveSession, now: Date) -> String? {
+        let temp = live.number(.inlet)
+        let soot = live.number(.calculated)
+        let km = live.number(.distance)
+        let count = live.number(.interrupted)
+        let dt = now.timeIntervalSince(last ?? now)
+        let gap = dt > 30 || dt < 0
+        if gap { hotStart = nil; coolStart = nil; previousStatus = .unknown }
+        if gap { seenLowerTemperature = false }
+        if let temp, temp < 400 { seenLowerTemperature = true }
+        if let temp, temp >= 500, let soot {
+            if hotStart == nil { hotStart = now; initialHotSoot = soot }
+        } else { hotStart = nil; initialHotSoot = nil }
+        if let temp, temp < 350 { if coolStart == nil { coolStart = now } }
+        else { coolStart = nil }
+        let falling = now.timeIntervalSince(hotStart ?? now) >= 45 && (initialHotSoot ?? 0)-(soot ?? 0) > 0.6
+        let cool = now.timeIntervalSince(coolStart ?? now) > 90
+        let reset = (current?.interval ?? 0) > 10 && (km ?? 100) < 3 &&
+            (current?.initial ?? 0) - (soot ?? 100) > 1
+        let interrupted = (count ?? 0) > (current?.interruptions ?? 255)
+        let ecu: Int32 = live.status == .unknown ? -1 : (live.status == .off ? 0 : 1)
+        // Give the slower distance and interruption counters time to catch up.
+        if current != nil && ecu == 0 { stoppedAt = stoppedAt ?? now }
+        if ecu == 1 || current == nil { stoppedAt = nil }
+        if ecu < 0 && (soot == nil || temp == nil) { missingAt = missingAt ?? now }
+        else { missingAt = nil }
+        let missing = now.timeIntervalSince(missingAt ?? now) >= 30
+        let waiting = stoppedAt != nil && now.timeIntervalSince(stoppedAt ?? now) < 30
+        let action = dpf_transition(waiting ? -1 : ecu, current == nil ? 0 : 1, falling ? 1 : 0,
+            reset ? 1 : 0, interrupted ? 1 : 0, (cool && !waiting) ? 1 : 0, (gap || missing) ? 1 : 0)
+        var message: String?
+        let kind = ecu == 1 ? live.status.rawValue : "Prawdopodobna regeneracja"
+        if current == nil && (action == 1 || action == 2) {
+            current = Cycle(start: now, end: now, kind: kind, initial: soot, interval: km,
+                interruptions: count, observedStart: previousStatus == .off && ecu == 1)
+            if action == 2, seenLowerTemperature, let start = hotStart {
+                current?.start = start
+                current?.initial = initialHotSoot
+                current?.estimatedStart = true
+            }
+            message = kind
+        }
+        if var event = current {
+            if !gap && !missing && stoppedAt == nil {
+                if ecu == 1 && live.status != .unspecified { event.kind = kind }
+                event.end = now
+                if let soot { event.final = soot }
+                if let temp { event.peak = max(event.peak ?? temp, temp) }
+                if let speed = live.number(.speed), dt > 0 && event.start < now {
+                    event.travelled = (event.travelled ?? 0) + speed*dt/3600
+                }
+            }
+            current = event
+            if action >= 3 {
+                if action == 3 {
+                    event.result = "Zakończona"
+                    event.final = soot
+                    message = "Regeneracja zakończona"
+                }
+                if action == 4 { event.result = "Prawdopodobnie przerwana" }
+                ledger.cycles.insert(event, at: 0)
+                current = nil
+                seenLowerTemperature = false
+                hotStart = nil
+            }
+        }
+        if now.timeIntervalSince(ledger.points.last?.date ?? .distantPast) >= 60 || message != nil {
+            if soot != nil || temp != nil || live.number(.ash) != nil {
+                ledger.points.append(ReadingPoint(date: now, soot: soot, ash: live.number(.ash), temperature: temp))
+            }
+        }
+        last = now
+        previousStatus = live.status
+        if now.timeIntervalSince(lastSave ?? .distantPast) >= 45 || message != nil || action >= 3 {
+            save(live, at: now)
+        }
+        return message
+    }
+    mutating func calibrate(_ mass: Double?, live: LiveSession) {
+        ledger.referenceGrams = mass
+        save(live, at: Date())
+    }
+    mutating func clear() {
+        try? FileManager.default.removeItem(at: url)
+        self = Journal()
+    }
+}
+
+@MainActor
+private let speaker = AVSpeechSynthesizer()
+
+extension AdapterLink {
+    func announce(_ key: String) {
+        guard UserDefaults.standard.bool(forKey: "speech") else { return }
+        let utterance = AVSpeechUtterance(string: NSLocalizedString(key, comment: ""))
+        utterance.voice = AVSpeechSynthesisVoice(language: Bundle.main.preferredLocalizations.first ?? "pl")
+        speaker.speak(utterance)
+    }
+    func archiveSession() {
+        guard !live.archived, !live.results.isEmpty || journal.current != nil else { return }
+        let snapshot = live
+        journal.finish(snapshot)
+        live.archived = true
+    }
+    func observeCycle() {
+        let now = Date()
+        let snapshot = live
+        if let message = journal.observe(snapshot, now: now) { announce(message) }
+        live.updated = now
+        live.likely = journal.current != nil && live.status == .unknown
+        live.observableMinutes = live.burning ? journal.current?.minutes : nil
+        if let mass = live.number(.calculated), let threshold = journal.ledger.threshold, mass >= 0 {
+            live.estimatedLoad = mass * 100 / threshold
+        } else { live.estimatedLoad = nil }
+    }
+}

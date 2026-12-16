@@ -67,6 +67,14 @@ struct FilterDrawing: View {
                         center: CGPoint(x: 170, y: 75), startRadius: 1, endRadius: 80))
                 }
             }
+            if phase > 0 && !reduceMotion {
+                for i in 0..<12 {
+                    let k = CGFloat((phase + i*7) % 30) / 30
+                    let x: CGFloat = (i < 6 ? 4.0 : 270.0) + k*56
+                    let y = CGFloat(66 + (i*11)%18)
+                    context.fill(plate(x, y, 7, 1.6, 0.8), with: .color(hot.opacity(0.65)))
+                }
+            }
             for x: CGFloat in [105, 223] {
                 context.fill(plate(x, 12, 12, 10, 2), with: metal(12, 22))
                 context.fill(plate(x-3, 10, 18, 5, 1), with: metal(10, 15))

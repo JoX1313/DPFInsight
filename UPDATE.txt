@@ -1,10 +1,11 @@
-DPF Insight 0.4.4 | Windows 11 → Codemagic → iPhone
+DPF Insight 0.7.0 | Windows 11 → Codemagic → iPhone
 1. Rozpakuj ZIP. W GitHub Desktop wybierz DPFInsight → Repository → Show in Explorer. Zachowaj kopię własnych zmian.
-2. Skopiuj z rozpakowanego folderu App, Core, Views, Transport, Resources, Tests, DPFInsight.xcodeproj, PROJECT_STATE.md, START.txt i UPDATE.txt bezpośrednio do folderu repozytorium. Zastąp pliki o tych samych nazwach. Zachowaj codemagic.yaml i .git.
-3. W Changes sprawdź Core/LiveSession.swift. W Summary wpisz „Auto VAG 0.4.4” → Commit to main → Push origin.
+2. Skopiuj z rozpakowanego folderu App, Core, Views, Transport, Resources, Scripts, Tests, DPFInsight.xcodeproj, PROJECT_STATE.md, START.txt i UPDATE.txt bezpośrednio do folderu repozytorium. Zastąp pliki o tych samych nazwach. Zachowaj codemagic.yaml i .git.
+3. W Changes sprawdź nowe Core/Journal.swift, Views/Insights.swift, Tests/MonitorTests.c, Tests/Replay/main.swift, Scripts/test_history.sh i plik projektu Xcode. W Summary wpisz „Auto VAG 0.7.0” → Commit to main → Push origin.
 4. Codemagic → Applications → DPFInsight → Start new build → main → ten sam workflow co poprzednio → Start new build. Po sukcesie pobierz nowy plik .ipa z Artifacts.
-5. Zainstaluj przez Sideloadly jak poprzednio, z tym samym kontem i identyfikatorem aplikacji. Sprawdź w Ustawieniach aplikacji wersję 0.4.4.
-6. Na postoju w dieslu VAG włącz zapłon i zamknij inne aplikacje OBD. Otwórz DPF Insight. Jeśli zapisano adapter i włączono ponawianie, aplikacja sama spróbuje się połączyć. Przy Wi-Fi iPhone musi już być w sieci adaptera.
-7. Pierwsze użycie BLE: Adapter OBD2 → Wyszukaj w pobliżu → wybierz swój vLinker. Po połączeniu odczyty ruszą automatycznie. Nie wybieraj ręcznie profilu. W razie potrzeby Zatrzymaj odczyt odsłania tryb ręczny.
-8. Gdy zniknie wskaźnik testu, odczekaj minutę, zapisz raport przez Udostępnij test bez danych pojazdu → Kopiuj. Wyjdź na ekran główny iPhone’a i wróć do aplikacji. Sprawdź, czy odczyty same wróciły. Zapisz drugi raport przed zatrzymaniem. Ręczne rozłączenie wyłącza powrót w tej sesji.
-9. Sprawdź masę popiołu, sadzę, dystans i temperatury w porównaniu z niezależnym odczytem serwisowym. To beta. Kreska oznacza brak wyniku. Nie wyliczamy zapełnienia z uniwersalnego progu. Brak danych nie potwierdza stanu filtra.
+5. Zainstaluj przez Sideloadly jak poprzednio, z tym samym kontem i identyfikatorem aplikacji. Sprawdź w Ustawieniach aplikacji wersję 0.7.0.
+6. W Garażu dodaj i wybierz samochód przed pierwszą jazdą. Przy zmianie auta przełącz jego profil. Bez wyboru dane trafiają do wspólnego archiwum. Nazwa z garażu nie identyfikuje sterownika. Nie używaj wspólnej historii do porównywania różnych samochodów.
+7. Na postoju, w dieslu VAG włącz zapłon, zamknij inne aplikacje OBD. Jeśli vLinker nie połączy się automatycznie, wybierz Adapter OBD2 → Wyszukaj w pobliżu → vLinker. Przy Wi-Fi najpierw dołącz do sieci adaptera. Pozostaw Auto. Diagnostyka i zatrzymanie odczytu są w Ustawieniach. Tryb ręczny pojawia się po zatrzymaniu.
+8. Po minucie sprawdź Parametry → Pokaż niedostępne. Odłącz i połącz ponownie. W Ustawieniach → Raporty znajdziesz obie sesje. Otwórz każdą i udostępnij test. Raport nie zawiera pomiarów ani identyfikatorów auta.
+9. Zweryfikuj wyniki niezależnym odczytem serwisowym. Nie uruchamiaj regeneracji na potrzeby testu. Dane zbierane są tylko na pierwszym planie. Widok jazdy i głos ustaw przed jazdą. Tryb demo pokazuje przykładową historię bez zapisu.
+10. Próg sadzy zostaw na Auto, chyba że znasz zweryfikowany próg w gramach dla tego sterownika. Ręczne odniesienie w Ustawieniach działa osobno dla wybranego auta. Nie wpisuj limitu popiołu. Funkcja nie zmienia ustawień auta.

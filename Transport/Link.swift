@@ -18,6 +18,9 @@ enum ELMCommand: String {
     case ashB = "221ABD", ashLimit = "221ABF", sinceFuel = "221AC1", interrupted = "221AC9"
     case oilVAG = "22179C", timeA = "22115E"
     case ashA = "22178C", timeB = "221AC3"
+    case egr = "0169", oilEngine = "22202F", oilAlt = "2220A1"
+    case hardware = "22F191", engineType = "22F197"
+    case pulse1 = "22205D", pulse2 = "22205F", pulse3 = "2220C0", rawDelta = "2214F5"
     case identify = "ATI", echoOff = "ATE0", linefeedsOff = "ATL0", voltage = "ATRV"
 }
 
@@ -60,6 +63,7 @@ struct Entry: Identifiable {
 
 @MainActor
 final class AdapterLink: ObservableObject, AdapterTransport {
+    @Published var journal = Journal()
     @Published var live = LiveSession()
     var diagnosticTask: Task<Void, Never>?
     @Published private(set) var state = LinkState.idle
@@ -309,6 +313,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
         let device = active
         reset()
         record(reason)
+        if reason == .lost || reason == .timeout { announce("Utracono połączenie") }
         guard automatic, attempts < 3, let device,
               [.lost, .network, .timeout].contains(reason) else { return }
         attempts += 1

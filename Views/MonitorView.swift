@@ -41,8 +41,15 @@ struct MonitorView: View {
     @EnvironmentObject var link: AdapterLink
     @Query private var vehicles: [Vehicle]
     @AppStorage("currentVehicle") private var current = ""
+    @State private var road = false
+    @State private var guide = false
     @Binding var panel: Panel?
     @Binding var selected: Metric?
+    private var visibleCards: [Metric] {
+        if model.demo || link.live.phase != .running { return model.cards }
+        let visible = model.cards.filter { link.live.available($0) }
+        return visible.isEmpty ? Array(Metric.allCases.filter { link.live.available($0) }.prefix(4)) : visible
+    }
     private var car: String {
         if model.demo { return "Volkswagen · 2.0 TDI" }
         if let v = vehicles.first(where: { $0.id.uuidString == current }) { return v.brand + " " + v.name }
@@ -64,8 +71,29 @@ struct MonitorView: View {
                             Image(systemName: "chevron.right").font(.caption.bold())
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain)
+                    if !model.demo && current.isEmpty {
+                        Button("Dodaj pojazd", systemImage: "plus.circle") { panel = .add }
+                    }
                     if model.demo || link.state == .ready {
-                        if model.demo { FilterPanel() } else { LivePanel() }
+                        if model.demo { FilterPanel() }
+                        else if link.live.running {
+                            LiveHero()
+                            if link.live.phase == .running && link.live.dpfCount == 0 && !link.live.retryingProfile {
+                                Label("Brak danych DPF", systemImage: "exclamationmark.triangle")
+                                Button("Sprawdź kompatybilność") {
+                                    link.stopDiagnostics()
+                                    link.startDiagnostics(bus: .automatic, layout: .automatic)
+                                }
+                            }
+                        } else { LivePanel() }
+                        HStack {
+                            Button("Tryb jazdy", systemImage: "road.lanes") { road = true }
+                            Spacer()
+                            Button("Jak działa DPF?", systemImage: "questionmark.circle") { guide = true }
+                        }.font(.subheadline.weight(.medium))
+                        if link.journal.writeFailed && !model.demo {
+                            Label("Błąd zapisu", systemImage: "exclamationmark.triangle")
+                        }
                         HStack {
                             Text("Odczyty").font(.title3.bold())
                             Spacer()
@@ -73,7 +101,7 @@ struct MonitorView: View {
                                 .font(.subheadline)
                         }
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: type.isAccessibilitySize ? 1 : 2), spacing: 10) {
-                            ForEach(model.cards) { item in
+                            ForEach(visibleCards) { item in
                                 Button { selected = item } label: {
                                     VStack(alignment: .leading, spacing: 12) {
                                         Image(systemName: item.info.icon).foregroundStyle(Color.accentInk)
@@ -83,7 +111,7 @@ struct MonitorView: View {
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(14).background(Color(uiColor: .secondarySystemGroupedBackground),
-                                                            in: RoundedRectangle(cornerRadius: 18))
+                                                            in: RoundedRectangle(cornerRadius: 13))
                                 }.buttonStyle(.plain)
                             }
                         }
@@ -99,6 +127,15 @@ struct MonitorView: View {
                 }.padding()
             }
             .background(Color(uiColor: .systemGroupedBackground))
+            .fullScreenCover(isPresented: $road) { RoadView().environmentObject(link).environmentObject(model) }
+            .navigationDestination(isPresented: $guide) { GuideView() }
+            .toolbar {
+                if !model.demo && link.state == .ready {
+                    NavigationLink { ScrollView { LivePanel().padding() } } label: {
+                        Label("Diagnostyka", systemImage: "waveform.path.ecg")
+                    }
+                }
+            }
             .navigationTitle("DPF Insight").navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -140,5 +177,55 @@ struct FilterPanel: View {
         .padding(18).foregroundStyle(.white).environment(\.colorScheme, .dark)
         .background(Color(red: 0.105, green: 0.115, blue: 0.135), in: RoundedRectangle(cornerRadius: 24))
         .animation(reduce ? nil : .easeInOut(duration: 0.28), value: frame.tick)
+    }
+}
+
+struct LiveHero: View {
+    @EnvironmentObject var link: AdapterLink
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    private var live: LiveSession { link.live }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label(LocalizedStringKey(live.statusTitle), systemImage: live.burning ? "flame.fill" : "waveform.path.ecg")
+                    .font(.headline).foregroundStyle(live.burning ? Color.amber : .white)
+                Spacer()
+                if let stamp = live.updated { Text(stamp, style: .time).font(.caption.monospacedDigit()).foregroundStyle(.secondary) }
+            }
+            if live.phase == .probing || live.retryingProfile {
+                ProgressView("Test kompatybilności…").font(.footnote).tint(Color.amber)
+            }
+            TimelineView(.animation(minimumInterval: 0.125, paused: reduce || live.phase != .running)) { context in
+                FilterDrawing(fill: min(100, live.estimatedLoad ?? 0), burning: live.burning,
+                              phase: Int(context.date.timeIntervalSinceReferenceDate * 8) % 120)
+                    .frame(maxWidth: 410)
+            }.frame(maxWidth: .infinity)
+            HStack(alignment: .firstTextBaseline) {
+                MetricValue(metric: .calculated).font(.system(size: 36, weight: .semibold, design: .rounded))
+                Spacer()
+                MetricValue(metric: .distance).font(.title2.weight(.medium))
+            }.contentTransition(.numericText())
+            HStack {
+                Text("Sadza obliczona")
+                Spacer()
+                Text("Od regeneracji")
+            }.font(.caption).foregroundStyle(.secondary)
+            if let mass = live.number(.ash), let limit = live.number(.ashLimit), limit > 0 {
+                Divider()
+                LabeledContent("Masa popiołu", value: String(format: "%.1f / %.1f g   ·   %.0f%%", mass, limit, mass*100/limit))
+                    .font(.subheadline.monospacedDigit())
+                ProgressView(value: min(1,mass/limit)).tint(Color.amber)
+            }
+            if let load = live.estimatedLoad {
+                LabeledContent("Zapełnienie", value: "≈ " + String(Int(load)) + "%")
+            }
+            if live.burning { LabeledContent("Czas obserwacji", value: live.display(.duration) + " min") }
+            else {
+                LabeledContent("Prognoza", value: link.journal.ledger.forecast(live.number(.distance)) ?? NSLocalizedString("Za mało danych", comment: ""))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(18).foregroundStyle(.white).environment(\.colorScheme, .dark)
+        .background(Color(red: 0.087, green: 0.099, blue: 0.113), in: RoundedRectangle(cornerRadius: 18))
     }
 }

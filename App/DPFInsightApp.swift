@@ -23,6 +23,7 @@ struct RootView: View {
     @StateObject private var link = AdapterLink()
     @StateObject private var model = MonitorModel()
     @AppStorage("introduced") private var introduced = false
+    @AppStorage("currentVehicle") private var garageID = ""
     @Environment(\.scenePhase) private var activity
     @State private var panel: Panel?
     @State private var metric: Metric?
@@ -73,6 +74,12 @@ struct RootView: View {
                 .presentationDragIndicator(.visible)
         }
         .environmentObject(model).environmentObject(link)
+        .onChange(of: garageID) { _, _ in
+            let resume = link.live.running
+            link.stopDiagnostics()
+            link.journal = Journal()
+            if resume { link.startDiagnostics(bus: .automatic, layout: .automatic) }
+        }
         .onChange(of: activity, initial: true) { _, phase in
             if phase == .background { link.suspend() }
             else if phase == .active && introduced && !model.demo { link.resume() }

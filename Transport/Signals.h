@@ -10,4 +10,5 @@ typedef struct {
 DPFResult dpf_decode(uint32_t request, const char *response);
 int dpf_data_length(uint32_t request, const char *response);
 int dpf_identity(uint32_t request, const char *response, char *out, int capacity);
+int dpf_transition(int ecu, int tracking, int hotDecline, int reset, int interruptionsIncreased, int cool, int gap);
 #endif

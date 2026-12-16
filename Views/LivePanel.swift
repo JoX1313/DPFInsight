@@ -38,7 +38,7 @@ struct LivePanel: View {
                 if live.phase == .probing {
                     ProgressView("Test kompatybilności…")
                 } else {
-                    Label(LocalizedStringKey(live.status.rawValue),
+                    Label(LocalizedStringKey(live.statusTitle),
                           systemImage: live.status == .active ? "flame.fill" : "gauge.with.dots.needle.50percent")
                         .font(.title3.bold())
                     if let trigger = live.trigger {

@@ -26,6 +26,7 @@ struct WelcomeView: View {
 }
 
 struct GarageView: View {
+    @EnvironmentObject var link: AdapterLink
     @Environment(\.modelContext) private var context
     @EnvironmentObject var model: MonitorModel
     @Query(sort: \Vehicle.created) private var vehicles: [Vehicle]
@@ -63,10 +64,15 @@ struct GarageView: View {
                 Button("Usuń", role: .destructive) {
                     let key = vehicle.id.uuidString
                     let next = vehicles.first { $0.id.uuidString != key }?.id.uuidString
+                    let removedID = vehicle.id
                     context.delete(vehicle)
                     do {
                         try context.save()
-                        if current == key { current = next ?? "" }
+                        if current == key {
+                            link.disconnect()
+                            current = next ?? ""
+                        }
+                        try Journal.removeArchive(for: removedID)
                     } catch { context.rollback(); failed = true }
                 }
             }
@@ -106,37 +112,8 @@ struct VehicleForm: View {
     }
 }
 
-struct HistoryView: View {
-    @EnvironmentObject var model: MonitorModel
-    var body: some View {
-        NavigationStack {
-            List {
-                if model.demo {
-                    Section {
-                        ForEach(0..<3, id: \.self) { index in
-                            let distance = [326, 381, 357][index]
-                            let minutes = [14, 17, 15][index]
-                            HStack {
-                                Image(systemName: "flame.fill").foregroundStyle(Color.accentInk)
-                                VStack(alignment: .leading) {
-                                    Text("#" + String(3 - index)).font(.headline)
-                                    Text(String(distance) + " km").font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(String(minutes) + " min").monospacedDigit()
-                            }.padding(.vertical, 6)
-                        }
-                    } header: { Text("Przykładowe regeneracje") } footer: { Text("Stałe dane demonstracyjne. Symulacja nie zapisuje historii.") }
-                } else {
-                    ContentUnavailableView("Brak wpisów", systemImage: "clock.arrow.circlepath",
-                        description: Text("Historia jest dostępna w demo."))
-                }
-            }.navigationTitle("Historia")
-        }
-    }
-}
-
 struct SettingsView: View {
+    @AppStorage("speech") private var speech = false
     @EnvironmentObject var link: AdapterLink
     @AppStorage("appearance") private var appearance = 0
     @EnvironmentObject var model: MonitorModel
@@ -149,6 +126,14 @@ struct SettingsView: View {
                     Toggle("Tryb demonstracyjny", isOn: Binding(get: { model.demo }, set: { link.disconnect(); model.setDemo($0) }))
                         .tint(Color.accentInk)
                 }
+                Section("DPF") {
+                    NavigationLink("Próg sadzy") { ReferenceView() }
+                        .disabled(link.journal.vehicle.isEmpty || model.demo)
+                    Toggle("Komunikaty głosowe", isOn: $speech)
+                    NavigationLink("Jak działa DPF?") { GuideView() }
+                    NavigationLink("Raporty") { ReportsView() }
+                    if link.state == .ready { NavigationLink("Diagnostyka") { ScrollView { LivePanel().padding() } } }
+                }
                 Section("Wygląd") {
                     if let url = URL(string: UIApplication.openSettingsURLString) {
                         SwiftUI.Link("Język aplikacji", destination: url)
@@ -160,7 +145,7 @@ struct SettingsView: View {
                     }
                     Button("Karty monitora", systemImage: "rectangle.grid.2x2") { panel = .customize }
                 }
-                Section("DPF Insight · 0.4.4") {
+                Section("DPF Insight · 0.7.0") {
                     Text("Dane pozostają na urządzeniu. Dziennik w pamięci obejmuje 40 ostatnich zdarzeń.")
                 }
             }.navigationTitle("Ustawienia")

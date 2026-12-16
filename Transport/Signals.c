@@ -47,7 +47,13 @@ static int payload(uint32_t req,const char *s,uint8_t *b) {
         b[count++]=(uint8_t)(a*16+d);
         pos+=2;
     }
-    if(len && count!=len) return -1;
+    // Some CAF1 firmwares keep zero padding in the final numbered line.
+    if(len && count!=len) {
+        int padded=6+7*((len-6+6)/7);
+        if(count!=padded || count<len)return -1;
+        for(int i=len;i<count;i++)if(b[i]!=0)return -1;
+        count=len;
+    }
     int uds=(req>>16)==0x22;
     int head=uds?3:2;
     if(!uds && (req>>8)!=1) return -1;
@@ -63,14 +69,15 @@ int dpf_data_length(uint32_t req, const char *s) {
 }
 
 int dpf_identity(uint32_t req,const char *s,char *out,int capacity){
-    if(!out || (req!=0x22F187 && req!=0x22F189))return 0;
+    if(!out || (req!=0x22F187 && req!=0x22F189 && req!=0x22F191 && req!=0x22F197))return 0;
     uint8_t bytes[64];
     int n=payload(req,s,bytes);
     if(n<=0 || n>=capacity || n>20) return 0;
     while(n && (bytes[n-1]==0 || bytes[n-1]==' ')) n--;
     int j=0;
     for(int i=0;i<n;i++){
-        if(bytes[i]==' ') continue;
+        if(bytes[i]==' ' && req!=0x22F197) continue;
+        if(req==0x22F197 && (bytes[i]==' ' || bytes[i]=='/')) {out[j++]=(char)bytes[i];continue;}
         if(!isalnum(bytes[i]) && bytes[i]!='-' && bytes[i]!='.')return 0;
         out[j++]=(char)toupper(bytes[i]);
     }
@@ -131,7 +138,21 @@ DPFResult dpf_decode(uint32_t req,const char *s){
         case 0x221AC9:
             if(n!=1 || b[0]==255)return r;
             r.first=b[0];break;
-        case 0x22179C:
+        case 0x0169:
+            if(n!=7 || !(b[0]&18))return r;
+            r.mask=b[0]&18;
+            r.first=b[2]*100.0/255;
+            r.second=b[5]*100.0/255;break;
+        case 0x22205D: case 0x22205F: case 0x2220C0:
+            if(n!=2 || u16(b)==65535)return r;
+            r.first=u16(b)/1000.0;break;
+        case 0x2214F5:
+            if(n!=2 || u16(b)==0x8000 || u16(b)==0x7fff)return r;
+            r.first=s16(b);break;
+        case 0x2220A1:
+            if(n!=1 || b[0]==255)return r;
+            r.first=b[0]-40;break;
+        case 0x22202F: case 0x22179C:
             if(n!=2 || u16(b)<2231 || u16(b)>4931)return r;
             r.first=u16(b)/10.0-273.1;break;
         case 0x221AC3:
@@ -144,4 +165,17 @@ DPFResult dpf_decode(uint32_t req,const char *s){
     }
     r.valid=1;
     return r;
+}
+
+// A missing sample or transport loss is never interpreted as an interruption.
+// Heuristics only flag a possibility and do not assign an active/passive type.
+int dpf_transition(int ecu, int tracking, int hotDecline, int reset,
+                   int interruptionsIncreased, int cool, int gap) {
+    if(gap) return tracking ? 5 : 0;
+    if(ecu==1)return 1;
+    if(!tracking)return ecu<0 && hotDecline ? 2 : 0;
+    if(reset)return 3;
+    if(interruptionsIncreased)return 4;
+    if(ecu==0 || cool)return 5;
+    return 0;
 }

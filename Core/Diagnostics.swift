@@ -39,12 +39,20 @@ enum Reading: Sendable {
 
 enum Metric: String, CaseIterable, Identifiable, Sendable {
     case load, calculated, measured, ash, distance, elapsed, duration
+    case egrA, egrB, pulse1, pulse2, pulse3, rawDelta, engineType
     case ashLimit, sinceFuel, interrupted
     case inlet, outlet, surface, pressure, highEGR, lowEGR, post1, post2, post3
     case oil, coolant, voltage, rpm, speed, engine, ecu
     var id: String { rawValue }
     var info: (title: LocalizedStringResource, unit: String, detail: LocalizedStringResource, icon: String) {
         switch self {
+        case .engineType: return ("Typ silnika / ECU", "", "Nazwa systemu przekazana przez sterownik.", "cpu")
+        case .rawDelta: return ("Ciśnienie · 14F5", "RAW", "Wartość surowa. Skala niepotwierdzona.", "gauge.with.dots.needle.50percent")
+        case .egrA: return ("EGR A", "%", "Pozycja lub wysterowanie EGR według ECU.", "arrow.triangle.2.circlepath")
+        case .egrB: return ("EGR B", "%", "Pozycja lub wysterowanie EGR według ECU.", "arrow.triangle.2.circlepath")
+        case .pulse1: return ("Dotrysk 1 · ms", "ms", "Czas impulsu, nie masa paliwa.", "drop")
+        case .pulse2: return ("Dotrysk 2 · ms", "ms", "Czas impulsu, nie masa paliwa.", "drop")
+        case .pulse3: return ("Dotrysk 3 · ms", "ms", "Czas impulsu, nie masa paliwa.", "drop")
         case .load: return ("Zapełnienie", "%", "Szacunkowe obciążenie filtra sadzą. Nie określa zużycia filtra.", "circle.dashed")
         case .calculated: return ("Sadza obliczona", "g", "Masa sadzy oszacowana przez model pracy silnika w sterowniku.", "scalemass")
         case .measured: return ("Sadza zmierzona", "g", "Drugie oszacowanie na podstawie oporu przepływu i temperatury spalin.", "scalemass.fill")
@@ -76,6 +84,7 @@ enum Metric: String, CaseIterable, Identifiable, Sendable {
 
     var digits: Int {
         switch self {
+        case .pulse1, .pulse2, .pulse3: return 3
         case .calculated, .measured, .post1, .post2, .post3: return 2
         case .voltage, .ash, .ashLimit, .sinceFuel, .duration: return 1
         default: return 0

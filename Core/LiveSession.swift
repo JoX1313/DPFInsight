@@ -20,9 +20,10 @@ enum Layout: String, CaseIterable {
         }
     }
     var extra: [ELMCommand] {
+        let additional: [ELMCommand] = [.oilEngine, .oilAlt, .pulse1, .pulse2, .pulse3, .rawDelta]
         switch self {
-        case .a: return [.ashA,.timeA,.inlet,.outlet,.surface,.oilVAG]
-        case .b: return [.timeB,.ashB,.inlet,.outlet,.surface,.oilVAG,.ashLimit,.sinceFuel,.interrupted]
+        case .a: return [.ashA,.timeA,.inlet,.outlet,.surface,.oilVAG] + additional
+        case .b: return [.timeB,.ashB,.inlet,.outlet,.surface,.oilVAG,.ashLimit,.sinceFuel,.interrupted] + additional
         default: return []
         }
     }
@@ -44,6 +45,22 @@ struct LiveSession {
     var bus = Bus.automatic
     var profile = Layout.standard
     var part = ""
+    var engineName = ""
+    var updated: Date?
+    var archived = false
+    var observableMinutes: Double?
+    var estimatedLoad: Double?
+    var likely = false
+    var statusTitle: String { likely && status == .unknown ? "Prawdopodobna regeneracja" : status.rawValue }
+    var burning: Bool { likely || status == .active || status == .passive || status == .unspecified }
+    func number(_ key: Metric) -> Double? {
+        if key == .duration { return observableMinutes }
+        if key == .load { return estimatedLoad }
+        return samples[key]?.value
+    }
+    func available(_ key: Metric) -> Bool {
+        number(key) != nil || (key == .ecu && !part.isEmpty) || (key == .engineType && !engineName.isEmpty)
+    }
     var software = ""
     var status = RegenState.unknown
     var trigger: Double?
@@ -76,15 +93,16 @@ struct LiveSession {
     }
     var report: String {
         // Only fixed identifiers and outcome categories. Never include vehicle or network identifiers.
-        (["DPF Insight 0.4.4",bus.rawValue,profile.rawValue, "Requested " + requestedProfile.rawValue] +
+        (["DPF Insight 0.7.0",bus.rawValue,profile.rawValue, "Requested " + requestedProfile.rawValue] +
             results.keys.sorted { $0.rawValue < $1.rawValue }.map { reportLine($0) })
             .joined(separator: "\n")
     }
     func display(_ metric: Metric) -> String {
         if metric == .ecu && !part.isEmpty { return [part,software].filter { !$0.isEmpty }.joined(separator:" · ") }
-        guard let sample = samples[metric] else { return "—" }
+        if metric == .engineType && !engineName.isEmpty { return engineName }
+        guard let value = number(metric) else { return "—" }
         let digits = metric == .pressure ? 1 : metric.digits
-        return sample.value.formatted(.number.precision(.fractionLength(digits)))
+        return value.formatted(.number.precision(.fractionLength(digits)))
     }
     mutating func apply(_ cmd: ELMCommand, _ value: DPFResult) {
         samples = samples.filter { $0.value.command != cmd }
@@ -104,7 +122,14 @@ struct LiveSession {
         case .speed: put(.speed,x)
         case .rpm: put(.rpm,x)
         case .volts: put(.voltage,x)
-        case .oil,.oilVAG: put(.oil,x)
+        case .oil,.oilVAG,.oilEngine,.oilAlt: put(.oil,x)
+        case .egr:
+            if value.mask & 2 != 0 { put(.egrA,x) }
+            if value.mask & 16 != 0 { put(.egrB,value.second) }
+        case .pulse1: put(.pulse1,x)
+        case .pulse2: put(.pulse2,x)
+        case .pulse3: put(.pulse3,x)
+        case .rawDelta: put(.rawDelta,x)
         case .coolant: put(.coolant,x)
         case .delta: put(.pressure,x)
         case .inlet: put(.inlet,x)
@@ -127,6 +152,7 @@ struct LiveSession {
 
 extension AdapterLink {
     func stopDiagnostics() {
+        archiveSession()
         diagnosticTask?.cancel()
         diagnosticTask = nil
         live = LiveSession()
@@ -141,6 +167,9 @@ extension AdapterLink {
                 try await self?.probe(bus, layout)
             }
             catch { if !Task.isCancelled { self?.live.phase = .failed } }
+            if !Task.isCancelled && self?.live.phase == .failed {
+                self?.archiveSession()
+            }
         }
     }
     private func ask(_ cmd: ELMCommand) async throws -> String {
@@ -194,7 +223,7 @@ extension AdapterLink {
     // Never reuse a previous connection's samples or infer a layout from the adapter.
     private func detectVAG(_ requested: Layout, hasTemps: Bool) async throws -> [ELMCommand] {
         // A hint only: recheck the full fingerprint even on the same adapter.
-        let preferA = UserDefaults.standard.string(forKey: "lastLayout") == Layout.a.rawValue
+        let preferA = UserDefaults.standard.string(forKey: "lastLayout." + journal.vehicle) == Layout.a.rawValue
         let order: [Layout] = preferA ? [.a, .b] : [.b, .a]
         let candidates = requested == .automatic ? order : [requested]
         for candidate in candidates where !candidate.fingerprint.isEmpty {
@@ -204,21 +233,29 @@ extension AdapterLink {
                 if result.valid == 1 { matches.append((cmd, result)) }
             }
             guard matches.count >= 2 else { continue }
-            UserDefaults.standard.set(candidate.rawValue, forKey: "lastLayout")
+            UserDefaults.standard.set(candidate.rawValue, forKey: "lastLayout." + journal.vehicle)
             live.profile = candidate
             for (cmd, result) in matches { live.apply(cmd, result) }
             // Revisit even the fingerprint channel that missed the first pass.
             var channels = candidate.fingerprint
             for cmd in candidate.extra {
-                if cmd == .oilVAG && live.samples[.oil] != nil { continue }
+                if [ELMCommand.oilVAG, .oilEngine, .oilAlt].contains(cmd) && live.samples[.oil] != nil { continue }
+                if cmd == .rawDelta && live.samples[.pressure] != nil { continue }
                 if hasTemps && cmd == .inlet && live.samples[.inlet] != nil { continue }
                 if hasTemps && cmd == .outlet && live.samples[.outlet] != nil { continue }
-                let result = try await readWithRetry(cmd)
+                // Optional channels are retried later, outside the initial probe.
+                let result = try await query(cmd)
                 if result.valid == 1 {
                     channels.append(cmd)
                     live.apply(cmd, result)
                 }
             }
+            if live.part.isEmpty {
+                let hw = try await readID(.hardware)
+                if !hw.isEmpty { live.part = "HW " + hw }
+            }
+            let name = try await readID(.engineType)
+            live.engineName = name
             return channels
         }
         return []
@@ -277,7 +314,7 @@ extension AdapterLink {
         // Stop immediately on a known non-diesel response.
         if fuel.valid == 1 && ![4,19,23].contains(Int(fuel.first)) { live.phase = .failed; return }
         var accepted = [ELMCommand]()
-        let standard: [ELMCommand] = [.regen,.delta,.temps,.rpm,.coolant,.oil,.speed,.volts]
+        let standard: [ELMCommand] = [.regen,.delta,.temps,.rpm,.coolant,.oil,.speed,.volts,.egr]
         for cmd in standard {
             let response = try await query(cmd)
             if response.valid == 1 { accepted.append(cmd); live.apply(cmd,response) }
@@ -289,6 +326,7 @@ extension AdapterLink {
         }
         guard !accepted.isEmpty else { live.phase = .failed; return }
         live.phase = .running
+        observeCycle()
         let fast: Set<ELMCommand> = [.regen,.delta,.temps,.inlet,.outlet,.rpm,.speed,.calcA,.calcB]
         // Two additional passes interleaved with normal OBD polling, then stop probing.
         var recoveryCycles = tryVAG && live.profile == .standard ? [2, 6] : []
@@ -320,6 +358,7 @@ extension AdapterLink {
             // One more check for each missing auxiliary reading, spread over time.
             if ticks.isMultiple(of: 2), !checkMissing.isEmpty {
                 let cmd = checkMissing.removeFirst()
+                if [ELMCommand.oilVAG,.oilEngine,.oilAlt].contains(cmd) && live.samples[.oil] != nil { continue }
                 let result = try await query(cmd)
                 if result.valid == 1 {
                     accepted.append(cmd)
@@ -339,9 +378,13 @@ extension AdapterLink {
                 live.apply(cmd,result)
                 if result.valid == 1 { received = true }
             }
+            if received { observeCycle() }
             misses = received ? 0 : misses + 1
             if misses >= 4 {
                 live.samples.removeAll(); live.status = .unknown; live.trigger = nil
+                live.likely = false
+                live.observableMinutes = nil
+                live.estimatedLoad = nil
                 live.phase = .failed
                 return
             }

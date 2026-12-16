@@ -7,6 +7,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 build() {
   xcodebuild -version
+  bash Scripts/test_history.sh
   xcrun --sdk iphoneos --show-sdk-version
   for source in Tests/*.c; do
     xcrun --sdk macosx clang -std=c11 -Wall -Wextra -Werror Transport/*.c "$source" -o "$work/test"
