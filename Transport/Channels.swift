@@ -11,7 +11,13 @@ struct GATTLayout {
         self.rx = CBUUID(string: rx)
         self.tx = CBUUID(string: tx)
     }
+    // Vgate UART shares a single characteristic for RX and TX.
     static let known = [
+        GATTLayout("E7810A71-73AE-499D-8C15-FAA9AEF0C3F2",
+                   "BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F",
+                   "BEF8D6C9-9C21-4C9E-B632-BD58C1009F9F"),
+        GATTLayout("18F0", "2AF0", "2AF1"),
+        GATTLayout("FFE0", "FFE1", "FFE2"),
         GATTLayout("FFF0", "FFF1", "FFF2"),
         GATTLayout("FFE0", "FFE1", "FFE1"),
         GATTLayout("18F0", "18F1", "18F2"),
@@ -32,6 +38,9 @@ final class BLEChannel: NSObject, Channel, @preconcurrency CBCentralManagerDeleg
     private var rx: CBCharacteristic?
     private var waiting: Data?
     private var services = [CBService]()
+    private var candidates = [(CBCharacteristic, CBCharacteristic)]()
+    private var opened = false
+    private func trace(_ line: String) { event?(.bleTrace(line)) }
 
     func start(_ endpoint: Endpoint?) {
         if case .bluetooth(let id)? = endpoint { target = id }
@@ -45,7 +54,7 @@ final class BLEChannel: NSObject, Channel, @preconcurrency CBCentralManagerDeleg
             if manager?.state == .poweredOn { manager?.cancelPeripheralConnection(peer) }
         }
         manager = nil; peer = nil; rx = nil; tx = nil; waiting = nil
-        services.removeAll()
+        services.removeAll(); candidates.removeAll(); opened = false
     }
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
@@ -83,7 +92,8 @@ final class BLEChannel: NSObject, Channel, @preconcurrency CBCentralManagerDeleg
         manager?.connect(peripheral)
     }
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        peripheral.discoverServices(Array(Set(GATTLayout.known.map(\.service))))
+        trace("GATT 0.4.1")
+        peripheral.discoverServices(nil)
     }
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         event?(.failure(.lost))
@@ -92,33 +102,72 @@ final class BLEChannel: NSObject, Channel, @preconcurrency CBCentralManagerDeleg
         event?(.failure(.lost))
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
-        guard error == nil else { event?(.failure(.lost)); return }
-        services = (peripheral.services ?? []).filter { service in
-            GATTLayout.known.contains { $0.service == service.uuid }
+        if let error {
+            trace("SERVICES error " + String((error as NSError).code))
+            event?(.failure(.lost))
+            return
         }
+        let all = peripheral.services ?? []
+        let ids = GATTLayout.known.map { $0.service }
+        // Inspect the selected device, but subscribe/write only on known UUID pairs.
+        services = all.sorted {
+            (ids.firstIndex(of: $0.uuid) ?? Int.max) < (ids.firstIndex(of: $1.uuid) ?? Int.max)
+        }
+        trace("SVC " + all.map { $0.uuid.uuidString }.joined(separator: ","))
         nextService()
     }
     private func nextService() {
-        guard !services.isEmpty else { event?(.failure(.unsupported)); return }
-        peer?.discoverCharacteristics(nil, for: services.removeFirst())
+        guard let peer, !opened else { return }
+        if !candidates.isEmpty {
+            let pair = candidates.removeFirst()
+            rx = pair.0
+            tx = pair.1
+            trace("RX " + pair.0.uuid.uuidString + " TX " + pair.1.uuid.uuidString)
+            peer.setNotifyValue(true, for: pair.0)
+            return
+        }
+        guard !services.isEmpty else {
+            trace("NO_USABLE_CHANNEL")
+            event?(.failure(.unsupported))
+            return
+        }
+        peer.discoverCharacteristics(nil, for: services.removeFirst())
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
-        guard error == nil, let list = service.characteristics else { nextService(); return }
+        guard peripheral === peer, !opened else { return }
+        if let error {
+            trace(service.uuid.uuidString + " error " + String((error as NSError).code))
+            nextService()
+            return
+        }
+        let list = service.characteristics ?? []
+        let summary = list.map { item in
+            item.uuid.uuidString + "/0x" + String(item.properties.rawValue, radix: 16)
+        }
+        trace(service.uuid.uuidString + " " + summary.joined(separator: " "))
         for layout in GATTLayout.known where layout.service == service.uuid {
             guard let input = list.first(where: { $0.uuid == layout.rx }),
                   let output = list.first(where: { $0.uuid == layout.tx }),
                   !input.properties.intersection([.notify, .indicate]).isEmpty,
                   !output.properties.intersection([.write, .writeWithoutResponse]).isEmpty else { continue }
-            rx = input; tx = output
-            peripheral.setNotifyValue(true, for: input)
-            return
+            candidates.append((input, output))
         }
         nextService()
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-        guard characteristic === rx else { return }
-        if error == nil && characteristic.isNotifying { event?(.opened) }
-        else { event?(.failure(.unsupported)) }
+        guard peripheral === peer, characteristic === rx else { return }
+        if error == nil && characteristic.isNotifying {
+            guard !opened else { return }
+            opened = true
+            trace("NOTIFY OK")
+            event?(.opened)
+        } else {
+            trace("NOTIFY error " + String((error as NSError?)?.code ?? -1))
+            if opened { event?(.failure(.lost)); return }
+            rx = nil
+            tx = nil
+            nextService()
+        }
     }
     func write(_ data: Data) {
         guard let peer, let tx else { event?(.failure(.lost)); return }

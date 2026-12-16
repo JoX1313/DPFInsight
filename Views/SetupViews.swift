@@ -160,7 +160,7 @@ struct SettingsView: View {
                     }
                     Button("Karty monitora", systemImage: "rectangle.grid.2x2") { panel = .customize }
                 }
-                Section("DPF Insight · 0.4") {
+                Section("DPF Insight · 0.4.1") {
                     Text("Dane pozostają na urządzeniu. Dziennik w pamięci obejmuje 40 ostatnich zdarzeń.")
                 }
             }.navigationTitle("Ustawienia")

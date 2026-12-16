@@ -52,7 +52,7 @@ struct LiveSession {
     var running: Bool { phase == .probing || phase == .running }
     var report: String {
         // Only fixed identifiers and outcome categories. Never include vehicle or network identifiers.
-        (["DPF Insight 0.4",bus.rawValue,profile.rawValue] +
+        (["DPF Insight 0.4.1",bus.rawValue,profile.rawValue] +
             results.keys.sorted { $0.rawValue < $1.rawValue }.map { $0.rawValue + " " + (results[$0] ?? "-") })
             .joined(separator: "\n")
     }

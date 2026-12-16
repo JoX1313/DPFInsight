@@ -20,6 +20,11 @@ struct AdapterView: View {
                     LabeledContent("Napięcie", value: link.voltage)
                     Button("Przejdź do monitora") { showMonitor(); dismiss() }
                 }
+                if !link.bleReport.isEmpty && !link.busy {
+                    ShareLink(item: link.bleReport) {
+                        Label("BLE · GATT", systemImage: "square.and.arrow.up")
+                    }
+                }
                 if link.busy {
                     Button("Rozłącz", role: .destructive) { link.disconnect() }
                 }
@@ -85,6 +90,15 @@ struct EventLog: View {
     @EnvironmentObject var link: AdapterLink
     var body: some View {
         List {
+            if !link.bleReport.isEmpty {
+                Section {
+                    ShareLink(item: link.bleReport) {
+                        Label("BLE · GATT", systemImage: "square.and.arrow.up")
+                    }
+                    Text(verbatim: link.bleReport)
+                        .font(.caption.monospaced()).textSelection(.enabled)
+                }
+            }
             ForEach(link.log) { event in
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
@@ -97,7 +111,7 @@ struct EventLog: View {
             if !link.log.isEmpty { Button("Wyczyść", role: .destructive) { link.clearLog() } }
         }
         .overlay {
-            if link.log.isEmpty { ContentUnavailableView("Brak wpisów", systemImage: "list.bullet") }
+            if link.log.isEmpty && link.bleReport.isEmpty { ContentUnavailableView("Brak wpisów", systemImage: "list.bullet") }
         }
         .navigationTitle("Dziennik lokalny")
     }

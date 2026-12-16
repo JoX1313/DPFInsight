@@ -1,0 +1,9 @@
+Aktualizacja z 0.4 do 0.4.1
+
+1. Rozpakuj ZIP. GitHub Desktop → DPFInsight → Repository → Show in Explorer.
+2. Jeśli masz lokalne poprawki, zapisz ich kopię. Skopiuj zawartość ZIP do otwartego folderu repozytorium i zastąp pliki. Zachowaj .git.
+3. W Changes sprawdź m.in. Transport/Channels.swift. Wpisz „BLE 0.4.1” → Commit to main → Push origin.
+4. Na GitHubie wejdź w Actions → DPF Insight - iPhone IPA → Run workflow → main. Uruchom raz. Pobierz nowy DPFInsight.ipa z Artifacts.
+5. Zainstaluj przez Sideloadly z tym samym kontem i identyfikatorem. Nie usuwaj starej aplikacji. W Ustawieniach aplikacji sprawdź numer 0.4.1.
+6. Na postoju zamknij Car Scanner i inne aplikacje OBD. Włącz zapłon. W DPF Insight wybierz Bluetooth LE → Wyszukaj w pobliżu → vLinker MC-IOS.
+7. Jeśli znów wystąpi błąd, przed kolejną próbą kliknij BLE · GATT → Kopiuj i wklej raport do rozmowy. Raport jest też w Dzienniku lokalnym.

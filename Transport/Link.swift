@@ -27,6 +27,7 @@ enum ELMCommand: String {
 }
 
 enum LinkEvent {
+    case bleTrace(String)
     case found(Adapter), opened, bytes(Data), failure(LinkState)
 }
 
@@ -65,6 +66,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
     @Published private(set) var active: Adapter?
     @Published private(set) var identity = ""
     @Published private(set) var voltage = ""
+    @Published private(set) var bleReport = ""
     @Published private(set) var log = [Entry]()
     @Published var automatic = UserDefaults.standard.object(forKey: "autoLink") as? Bool ?? true {
         didSet {
@@ -110,7 +112,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
         if log.count > 40 { log.removeLast() }
     }
 
-    func clearLog() { log.removeAll() }
+    func clearLog() { log.removeAll(); bleReport = "" }
     func forget() {
         disconnect()
         UserDefaults.standard.removeObject(forKey: "adapter")
@@ -137,6 +139,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
         record(devices.isEmpty ? .empty : .choose)
     }
     func connect(_ device: Adapter) {
+        bleReport = ""
         disconnect()
         begin(device)
     }
@@ -169,6 +172,8 @@ final class AdapterLink: ObservableObject, AdapterTransport {
     }
     private func handle(_ event: LinkEvent) {
         switch event {
+        case .bleTrace(let line):
+            bleReport = String((bleReport + line + "\n").suffix(6000))
         case .found(let device):
             if !devices.contains(where: { $0.id == device.id }) { devices.append(device) }
         case .failure(let reason): fail(reason)

@@ -1,4 +1,4 @@
-# DPF Insight 0.4 · etap 4 z 5
+# DPF Insight 0.4.1 · etap 4 z 5
 
 iPhone iOS 17+, Swift 5 w Xcode 16+, SwiftUI, SwiftData, schemat DPFInsight. Nazwa i pl.dpfinsight.preview są robocze. Zachowano 10 języków. Brak konta deweloperskiego i zespołu podpisującego. Nie publikować jako wersji zweryfikowanej.
 
@@ -31,3 +31,7 @@ Testy na sztucznych ramkach, składnia Swift, struktura Xcode, zasoby i 10 lokal
 
 4. Przygotowano ręczny workflow .github/workflows/iphone.yml (macos-26, 12 min, artefakty 3 dni), Scripts/build.sh i package_ipa.py, instrukcję START.txt. TestIPA jest przeznaczona na fizyczny iPhone arm64, bez profilu. Release ma oddzielny roboczy identyfikator pl.dpfinsight.mobile i wymaga konfiguracji przed dystrybucją. Weryfikacja lokalna obejmuje składnię Bash, YAML, projekt i pakowanie na danych syntetycznych. Nie uruchomiono GitHub Actions, kompilacji Apple, podpisania ani instalacji. Najpierw zweryfikować build, instalację z Windows i działanie na sprzęcie.
 5. Historia, powiadomienia i optymalizacja. Przed publikacją testy urządzeń i tłumaczeń, nazwa, ikona, podpis, polityka prywatności, deklaracje danych, pełna funkcjonalność i instrukcje dla recenzenta.
+
+## 0.4.1 · poprawka BLE
+
+Po zgłoszeniu „Nieobsługiwany profil BLE” dla vLinker MC-IOS dodano E7810A71/BEF8D6C9, 18F0/2AF0/2AF1 i rozdzielony FFE0/FFE1/FFE2. Źródło profili https://buildforpeople.dev/docs/opencarmind/hardware/adapters.html . Na wybranym urządzeniu odczytywana jest lista usług. Zapis tylko do znanych kanałów po potwierdzeniu powiadomień. Raport BLE · GATT obejmuje identyfikatory usług i charakterystyk, flagi oraz kody błędów, bez wartości, nazw i identyfikatora urządzenia. Sprawdzenie na iPhonie pozostaje konieczne.
