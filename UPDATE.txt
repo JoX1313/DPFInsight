@@ -1,9 +1,9 @@
-Aktualizacja z 0.4 do 0.4.1
-
-1. Rozpakuj ZIP. GitHub Desktop → DPFInsight → Repository → Show in Explorer.
-2. Jeśli masz lokalne poprawki, zapisz ich kopię. Skopiuj zawartość ZIP do otwartego folderu repozytorium i zastąp pliki. Zachowaj .git.
-3. W Changes sprawdź m.in. Transport/Channels.swift. Wpisz „BLE 0.4.1” → Commit to main → Push origin.
-4. Na GitHubie wejdź w Actions → DPF Insight - iPhone IPA → Run workflow → main. Uruchom raz. Pobierz nowy DPFInsight.ipa z Artifacts.
-5. Zainstaluj przez Sideloadly z tym samym kontem i identyfikatorem. Nie usuwaj starej aplikacji. W Ustawieniach aplikacji sprawdź numer 0.4.1.
-6. Na postoju zamknij Car Scanner i inne aplikacje OBD. Włącz zapłon. W DPF Insight wybierz Bluetooth LE → Wyszukaj w pobliżu → vLinker MC-IOS.
-7. Jeśli znów wystąpi błąd, przed kolejną próbą kliknij BLE · GATT → Kopiuj i wklej raport do rozmowy. Raport jest też w Dzienniku lokalnym.
+DPF Insight 0.4.2 | Windows 11 → Codemagic → iPhone
+1. Rozpakuj ZIP. W GitHub Desktop wybierz DPFInsight → Repository → Show in Explorer. Zachowaj kopię własnych zmian.
+2. Skopiuj z rozpakowanego folderu Core, Views, Transport, Tests, DPFInsight.xcodeproj, PROJECT_STATE.md, START.txt i UPDATE.txt bezpośrednio do folderu repozytorium. Zastąp pliki o tych samych nazwach. Zachowaj codemagic.yaml i .git.
+3. W Changes sprawdź Core/LiveSession.swift. W Summary wpisz „Auto VAG 0.4.2” → Commit to main → Push origin.
+4. Codemagic → Applications → DPFInsight → Start new build → main → ten sam workflow co poprzednio → Start new build. Po sukcesie pobierz nowy plik .ipa z Artifacts.
+5. Zainstaluj przez Sideloadly jak poprzednio, z tym samym kontem i identyfikatorem aplikacji. Sprawdź w Ustawieniach aplikacji wersję 0.4.2.
+6. Na postoju w dieslu VAG włącz zapłon, zamknij inne aplikacje OBD, połącz vLinker. W Monitorze wybierz 11-bit → Profil odczytu Auto → Sprawdź kompatybilność. Poczekaj na zakończenie testu.
+7. Przed zatrzymaniem wybierz Udostępnij test bez danych pojazdu → Kopiuj. Wklej raport do rozmowy. Zatrzymanie czyści wynik.
+8. Jeśli wybrany profil daje podejrzane liczby, porównaj je z niezależnym odczytem. Kreska oznacza brak wyniku. Procent zapełnienia nie jest wyliczany z założonego progu. Status regeneracji wymaga odpowiedniej odpowiedzi 018B.

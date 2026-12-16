@@ -50,9 +50,14 @@ struct LiveSession {
     var samples = [Metric: Sample]()
     var results = [ELMCommand: String]()
     var running: Bool { phase == .probing || phase == .running }
+    var dpfCount: Int {
+        let keys: [Metric] = [.calculated, .measured, .distance, .ash, .elapsed,
+                              .pressure, .inlet, .outlet, .surface]
+        return keys.filter { samples[$0] != nil }.count
+    }
     var report: String {
         // Only fixed identifiers and outcome categories. Never include vehicle or network identifiers.
-        (["DPF Insight 0.4.1",bus.rawValue,profile.rawValue] +
+        (["DPF Insight 0.4.2",bus.rawValue,profile.rawValue] +
             results.keys.sorted { $0.rawValue < $1.rawValue }.map { $0.rawValue + " " + (results[$0] ?? "-") })
             .joined(separator: "\n")
     }
@@ -122,20 +127,32 @@ extension AdapterLink {
         guard let response, state == .ready else { throw CancellationError() }
         return response
     }
+    private func failureLabel(_ code: UInt32, _ reply: String) -> String {
+        if reply == "—" { return "N/A" }
+        let bytes = reply.filter { !$0.isWhitespace }
+        let prefix = code > 0xFFFF ? "7F22" : "7F01"
+        if bytes.count == 6, bytes.hasPrefix(prefix), let nrc = UInt8(bytes.suffix(2), radix: 16) {
+            return String(format: "NRC %02X", Int(nrc))
+        }
+        let length = dpf_data_length(code, reply)
+        guard length > 0 else { return "FORMAT" }
+        if (code == 0x018B || code == 0x017A) && length == 7 ||
+           code == 0x017C && length == 9 { return "NO FIELD" }
+        return "FORMAT " + String(length) + " B"
+    }
     private func readID(_ cmd: ELMCommand) async throws -> String {
         let reply = try await ask(cmd)
         var chars = [CChar](repeating: 0, count: 32)
         guard let code = UInt32(cmd.rawValue, radix:16) else { return "" }
         let n = dpf_identity(code,reply,&chars,32)
-        live.results[cmd] = n > 0 ? "OK" : "N/A"
+        live.results[cmd] = n > 0 ? "OK" : failureLabel(code, reply)
         return n > 0 ? String(cString: chars) : ""
     }
     private func query(_ cmd: ELMCommand) async throws -> DPFResult {
         let reply = try await ask(cmd)
         guard let number = UInt32(cmd.rawValue, radix: 16) else { throw CancellationError() }
         let reading = dpf_decode(number,reply)
-        live.results[cmd] = reading.valid == 1 ? "OK" :
-            (reply == "—" ? "N/A" : (reply.hasPrefix("7F") ? "NRC" : "FORMAT"))
+        live.results[cmd] = reading.valid == 1 ? "OK" : failureLabel(number, reply)
         return reading
     }
     private func probe(_ selection: Bus, _ requested: Layout) async throws {
@@ -175,7 +192,8 @@ extension AdapterLink {
         }
         let candidates: [Layout] = requested == .automatic ? [.a,.b] : [requested]
         // Manufacturer-specific definitions are documented only at 7E0/7E8.
-        if live.bus == .can11 && (fuel.valid == 1 || !live.part.isEmpty || requested != .automatic) {
+        // Missing fuel and part IDs are inconclusive. Require two actual DPF responses.
+        if live.bus == .can11 && requested != .standard {
             for candidate in candidates where !candidate.fingerprint.isEmpty {
                 var matches = [(ELMCommand,DPFResult)]()
                 for cmd in candidate.fingerprint {

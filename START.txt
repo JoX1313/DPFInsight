@@ -1,3 +1,5 @@
+Aktualizacja przez Codemagic — zacznij od UPDATE.txt. Poniżej osobny wariant dla GitHub Actions.
+
 DPF INSIGHT 0.4  |  WINDOWS 11 → GITHUB → IPHONE
 ==================================================
 

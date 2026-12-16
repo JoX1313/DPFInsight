@@ -49,6 +49,10 @@ struct LivePanel: View {
                 Text(live.bus.rawValue + " · " + live.profile.rawValue).font(.subheadline.monospaced())
                 if !live.part.isEmpty { Text(live.display(.ecu)).font(.caption.monospaced()) }
                 LabeledContent("Odczyty", value: String(live.samples.count))
+                if live.phase == .running {
+                    LabeledContent("DPF", value: String(live.dpfCount))
+                        .foregroundStyle(live.dpfCount == 0 ? Color.orange : Color.primary)
+                }
                 Button("Zatrzymaj odczyt") { link.stopDiagnostics() }
             }
             if !live.results.isEmpty {

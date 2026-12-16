@@ -1,4 +1,4 @@
-# DPF Insight 0.4.1 · etap 4 z 5
+# DPF Insight 0.4.2 · etap 4 z 5
 
 iPhone iOS 17+, Swift 5 w Xcode 16+, SwiftUI, SwiftData, schemat DPFInsight. Nazwa i pl.dpfinsight.preview są robocze. Zachowano 10 języków. Brak konta deweloperskiego i zespołu podpisującego. Nie publikować jako wersji zweryfikowanej.
 
@@ -11,7 +11,7 @@ Na postoju z włączonym zapłonem wybierz swój adapter (BLE lub lokalny IPv4/T
 - App, Views, Core — 5 zakładek, lokalny garaż, wybór kart, niezależne demo 23 parametrów. Aktywacja demo rozłącza sprzęt. Wartości rzeczywiste trafiają do LiveSession. Widok szczegółów podaje identyfikator zapytania. Po rozłączeniu trzeba ponownie zainicjować test.
 - Transport/Channels.swift i Link.swift — CoreBluetooth, Network.framework. Profile GATT FFF0, FFE0, 18F0 i Nordic UART do sprawdzenia. Wi-Fi wymaga ręcznego połączenia z siecią adaptera. Kolejka z odstępem 180 ms, timeout 5 s, automatyczne ponowienie połączenia do 3 razy. Tylko ustawienia sesji adaptera oraz odczyty ECU usługami 01 i 22. Brak przełączania sesji ECU, kodowania, DTC, wymuszania regeneracji lub zapisu.
 - Core/LiveSession.swift — test, dobór profilu i odpytywanie tylko rozpoznanych kanałów. Transport/ELM.c i Signals.c — przenośne dekodery dla iOS i przyszłego Android NDK. ELM CAF1, CFC1 i H0, sprzętowa obsługa ISO-TP, kontrola długości i numerów linii ELM. Nie obsługuje surowych ramek z włączonymi nagłówkami.
-- 500 kbit/s, CAN 11 bit 7E0/7E8, alternatywnie 29 bit 18DA10F1/18DAF110 tylko OBD-II. To nie potwierdza obsługi bramek MQB evo. Brak starszego KWP. F187/F189 identyfikują numer części i wersję oprogramowania, nie kod silnika. Automatyczny wybór VAG wymaga identyfikacji części lub odpowiedzi typu paliwa oraz 2 z 3 pasujących kanałów. Sprzeczna odpowiedź paliwa blokuje test. Nazwa pojazdu w garażu nie potwierdza profilu ECU.
+- 500 kbit/s, CAN 11 bit 7E0/7E8, alternatywnie 29 bit 18DA10F1/18DAF110 tylko OBD-II. To nie potwierdza obsługi bramek MQB evo. Brak starszego KWP. F187/F189 identyfikują numer części i wersję oprogramowania, nie kod silnika. Automatyczny wybór VAG na CAN 11-bit wymaga 2 z 3 pasujących kanałów. Sprzeczna odpowiedź paliwa blokuje test. Nazwa pojazdu w garażu nie potwierdza profilu ECU.
 - Resources — pl, en, de, fr, es, it, pt, nl, cs, uk. Manifest prywatności i opisy uprawnień. Dziennik techniczny w pamięci, do 40 zdarzeń.
 
 ## Dane i pochodzenie
@@ -35,3 +35,6 @@ Testy na sztucznych ramkach, składnia Swift, struktura Xcode, zasoby i 10 lokal
 ## 0.4.1 · poprawka BLE
 
 Po zgłoszeniu „Nieobsługiwany profil BLE” dla vLinker MC-IOS dodano E7810A71/BEF8D6C9, 18F0/2AF0/2AF1 i rozdzielony FFE0/FFE1/FFE2. Źródło profili https://buildforpeople.dev/docs/opencarmind/hardware/adapters.html . Na wybranym urządzeniu odczytywana jest lista usług. Zapis tylko do znanych kanałów po potwierdzeniu powiadomień. Raport BLE · GATT obejmuje identyfikatory usług i charakterystyk, flagi oraz kody błędów, bez wartości, nazw i identyfikatora urządzenia. Sprawdzenie na iPhonie pozostaje konieczne.
+
+## 0.4.2 · Auto VAG
+Użytkownik potwierdził połączenie BLE i 4 odczyty ogólne w 0.4.1. Przy poprawnym 0100 brak 0151 i F187 nie blokuje już prób 114F i następnie 2609, jeśli pierwszy profil nie pasuje. Licznik DPF obejmuje pomiary, bez statusu i progu. NO FIELD oznacza brak obsługi szukanego pola w masce, FORMAT z liczbą podaje długość danych. Do sprawdzenia na aucie po kompilacji w Codemagic.

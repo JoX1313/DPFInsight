@@ -34,6 +34,11 @@ int main(void){
     assert(!dpf_decode(0x017A,"008 0:417A01FF9C00 1:000000").valid);
     const char *bad[]={"","7F2231","7F2278","62114E0000","62114F","62114F123","62114F0100AA","62114Fffff","62114F0z00","NO DATA"};
     for(size_t i=0;i<sizeof bad/sizeof *bad;i++)assert(!dpf_decode(0x22114F,bad[i]).valid);
+    assert(dpf_data_length(0x018B,"009 0:418B00000000 1:000000")==7);
+    assert(dpf_data_length(0x018B,"418B0100")==2);
+    assert(dpf_data_length(0x018B,"418C0100")<0);
+    assert(dpf_data_length(0x22114F,"7F 22 31")<0);
+    assert(dpf_data_length(0x22114F,"62 11 4F 06 26")==2);
     char id[32];
     assert(dpf_identity(0x22F187,"00C 0:62F18730344C 1:393036303231",id,32) && !strcmp(id,"04L906021"));
     assert(!dpf_identity(0x22F187,"62F189313233",id,32));

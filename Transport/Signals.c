@@ -49,6 +49,11 @@ static int payload(uint32_t req,const char *s,uint8_t *b) {
     return count-head;
 }
 
+int dpf_data_length(uint32_t req, const char *s) {
+    uint8_t bytes[64];
+    return payload(req, s, bytes);
+}
+
 int dpf_identity(uint32_t req,const char *s,char *out,int capacity){
     if(!out || (req!=0x22F187 && req!=0x22F189))return 0;
     uint8_t bytes[64];
