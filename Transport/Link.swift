@@ -15,6 +15,8 @@ enum ELMCommand: String {
     case calcA = "22114F", measuredA = "22114E", distanceA = "221156"
     case calcB = "222609", measuredB = "221ABE", distanceB = "221ABA"
     case inlet = "2211B2", outlet = "2210F9", surface = "221044"
+    case ashB = "221ABD", ashLimit = "221ABF", sinceFuel = "221AC1", interrupted = "221AC9"
+    case oilVAG = "22179C", timeA = "22115E"
     case ashA = "22178C", timeB = "221AC3"
     case identify = "ATI", echoOff = "ATE0", linefeedsOff = "ATL0", voltage = "ATRV"
 }
@@ -77,6 +79,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
     private var channel: (any Channel)?
     private var deadline: Task<Void, Never>?
     private var schedule: Task<Void, Never>?
+    private var stability: Task<Void, Never>?
     private var poll: Task<Void, Never>?
     private var attempts = 0
     private var generation = UUID()
@@ -85,6 +88,13 @@ final class AdapterLink: ObservableObject, AdapterTransport {
     private var pending = [Job]()
     private var current: Job?
     private var cooling = false
+    private var firstActivation = true
+    private var stoppedByUser = false
+    func pauseReadings() {
+        stoppedByUser = true
+        stopDiagnostics()
+    }
+    func enableReadings() { stoppedByUser = false }
     private var resumeDevice: Adapter?
     var busy: Bool { [.opening, .verifying, .retrying, .ready, .scanning].contains(state) }
 
@@ -119,13 +129,18 @@ final class AdapterLink: ObservableObject, AdapterTransport {
         saved = nil
     }
     func suspend() {
-        let next = automatic ? active : nil
+        let next = automatic ? (active ?? (state == .retrying ? saved : nil)) : nil
+        let paused = stoppedByUser
         disconnect()
         resumeDevice = next
+        stoppedByUser = paused
     }
     func resume() {
-        if automatic, let next = resumeDevice { connect(next) }
+        let next = resumeDevice ?? (firstActivation ? saved : nil)
+        firstActivation = false
         resumeDevice = nil
+        guard automatic, state == .idle, let next else { return }
+        begin(next)
     }
     func scan() {
         disconnect()
@@ -140,6 +155,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
     }
     func connect(_ device: Adapter) {
         bleReport = ""
+        stoppedByUser = false
         disconnect()
         begin(device)
     }
@@ -216,13 +232,19 @@ final class AdapterLink: ObservableObject, AdapterTransport {
             guard let self, let value else { return }
             guard value == "OK" else { self.fail(.invalid); return }
             if command == .echoOff { self.format(.linefeedsOff); return }
-            self.attempts = 0
+            // Reset the retry budget only after a stable connection.
+            self.stability?.cancel()
+            self.stability = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(60)) } catch { return }
+                self?.attempts = 0
+            }
             self.saved = self.active
             if let device = self.saved, let data = try? JSONEncoder().encode(device) {
                 UserDefaults.standard.set(data, forKey: "adapter")
             }
             self.record(.ready)
             self.checkVoltage()
+            if !self.stoppedByUser { self.startDiagnostics(bus: .automatic, layout: .automatic) }
         }
     }
     private func checkVoltage() {
@@ -265,7 +287,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
     private func reset() {
         stopDiagnostics()
         generation = UUID()
-        deadline?.cancel(); schedule?.cancel(); poll?.cancel()
+        deadline?.cancel(); schedule?.cancel(); poll?.cancel(); stability?.cancel()
         channel?.event = nil
         channel?.close()
         channel = nil
@@ -276,6 +298,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
         for job in jobs { job.callback(nil) }
     }
     func disconnect() {
+        firstActivation = false
         let wasBusy = busy
         reset()
         attempts = 0

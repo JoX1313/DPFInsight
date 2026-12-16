@@ -65,11 +65,13 @@ struct AdapterView: View {
                         Button("Połącz przez Wi-Fi") { if let device { connect(device) } }.disabled(device == nil)
                     }
                 } footer: {
+                    Text("Po połączeniu odczyt ruszy automatycznie. Tylko diesle VAG.")
                     Text("Na postoju wybierz swój adapter. Dla Wi-Fi najpierw dołącz do jego sieci.")
                 }
             }
             Section {
                 Toggle("Ponawiaj połączenie", isOn: $link.automatic)
+                Text("Połącz z ostatnim adapterem przy starcie").font(.footnote).foregroundStyle(.secondary)
                 NavigationLink("Dziennik lokalny") { EventLog() }
                 if !model.demo {
                     Button("Uruchom demo") { link.disconnect(); model.setDemo(true); dismiss() }
@@ -77,6 +79,9 @@ struct AdapterView: View {
             }
         }
         .navigationTitle("Adapter OBD2")
+        .onChange(of: link.state) { _, state in
+            if state == .ready { showMonitor(); dismiss() }
+        }
         .onDisappear { link.stopScanning() }
     }
 

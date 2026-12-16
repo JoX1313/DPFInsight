@@ -20,7 +20,12 @@ struct ParametersView: View {
     @Binding var selected: Metric?
     @State private var search = ""
     var matches: [Metric] {
-        Metric.allCases.filter { search.isEmpty || String(localized: $0.info.title).localizedCaseInsensitiveContains(search) }
+        let items = Metric.allCases.filter { search.isEmpty || String(localized: $0.info.title).localizedCaseInsensitiveContains(search) }
+        guard !model.demo, link.live.phase == .running else { return items }
+        func available(_ item: Metric) -> Bool {
+            link.live.samples[item] != nil || (item == .ecu && !link.live.part.isEmpty)
+        }
+        return items.filter(available) + items.filter { !available($0) }
     }
     var body: some View {
         NavigationStack {

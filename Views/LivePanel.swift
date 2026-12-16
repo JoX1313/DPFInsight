@@ -19,7 +19,7 @@ struct LivePanel: View {
                     ForEach(Bus.allCases, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
                 }.pickerStyle(.segmented)
                 .onChange(of: bus) { _, value in
-                    if value == .can29 { profile = .standard }
+                    profile = value == .can29 ? .standard : .automatic
                 }
                 HStack {
                     Text("Profil odczytu")
@@ -50,10 +50,17 @@ struct LivePanel: View {
                 if !live.part.isEmpty { Text(live.display(.ecu)).font(.caption.monospaced()) }
                 LabeledContent("Odczyty", value: String(live.samples.count))
                 if live.phase == .running {
+                    if live.retryingProfile { ProgressView("Test kompatybilności…") }
                     LabeledContent("DPF", value: String(live.dpfCount))
                         .foregroundStyle(live.dpfCount == 0 ? Color.orange : Color.primary)
                 }
-                Button("Zatrzymaj odczyt") { link.stopDiagnostics() }
+                if live.phase == .running && !live.retryingProfile && live.dpfCount == 0 {
+                    Button("Sprawdź kompatybilność") {
+                        link.stopDiagnostics()
+                        link.startDiagnostics(bus: .automatic, layout: .automatic)
+                    }
+                }
+                Button("Zatrzymaj odczyt") { link.pauseReadings() }
             }
             if !live.results.isEmpty {
                 DisclosureGroup("Dziennik lokalny") {

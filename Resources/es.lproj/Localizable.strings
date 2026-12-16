@@ -143,3 +143,11 @@
 "Profile VAG wymagają weryfikacji. 29-bit tylko OBD-II." = "Perfiles VAG por verificar. 29 bits solo OBD-II.";
 "Przejdź do monitora" = "Abrir monitor";
 "Stan regeneracji nieznany" = "Estado de regeneración desconocido";
+"Limit popiołu" = "Límite de ceniza";
+"Limit masy popiołu zapisany w sterowniku." = "Masa límite de ceniza almacenada en la ECU.";
+"Paliwo od regeneracji" = "Combustible desde regeneración";
+"Paliwo zużyte od ostatniej regeneracji." = "Combustible consumido desde la última regeneración.";
+"Przerwane regeneracje" = "Regeneraciones interrumpidas";
+"Licznik przerwanych regeneracji według sterownika." = "Número de regeneraciones interrumpidas según la ECU.";
+"Po połączeniu odczyt ruszy automatycznie. Tylko diesle VAG." = "Lectura automática al conectar. Solo diésel VAG.";
+"Połącz z ostatnim adapterem przy starcie" = "Conectar al último adaptador al iniciar";

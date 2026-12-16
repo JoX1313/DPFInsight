@@ -1,9 +1,10 @@
-DPF Insight 0.4.2 | Windows 11 → Codemagic → iPhone
+DPF Insight 0.4.4 | Windows 11 → Codemagic → iPhone
 1. Rozpakuj ZIP. W GitHub Desktop wybierz DPFInsight → Repository → Show in Explorer. Zachowaj kopię własnych zmian.
-2. Skopiuj z rozpakowanego folderu Core, Views, Transport, Tests, DPFInsight.xcodeproj, PROJECT_STATE.md, START.txt i UPDATE.txt bezpośrednio do folderu repozytorium. Zastąp pliki o tych samych nazwach. Zachowaj codemagic.yaml i .git.
-3. W Changes sprawdź Core/LiveSession.swift. W Summary wpisz „Auto VAG 0.4.2” → Commit to main → Push origin.
+2. Skopiuj z rozpakowanego folderu App, Core, Views, Transport, Resources, Tests, DPFInsight.xcodeproj, PROJECT_STATE.md, START.txt i UPDATE.txt bezpośrednio do folderu repozytorium. Zastąp pliki o tych samych nazwach. Zachowaj codemagic.yaml i .git.
+3. W Changes sprawdź Core/LiveSession.swift. W Summary wpisz „Auto VAG 0.4.4” → Commit to main → Push origin.
 4. Codemagic → Applications → DPFInsight → Start new build → main → ten sam workflow co poprzednio → Start new build. Po sukcesie pobierz nowy plik .ipa z Artifacts.
-5. Zainstaluj przez Sideloadly jak poprzednio, z tym samym kontem i identyfikatorem aplikacji. Sprawdź w Ustawieniach aplikacji wersję 0.4.2.
-6. Na postoju w dieslu VAG włącz zapłon, zamknij inne aplikacje OBD, połącz vLinker. W Monitorze wybierz 11-bit → Profil odczytu Auto → Sprawdź kompatybilność. Poczekaj na zakończenie testu.
-7. Przed zatrzymaniem wybierz Udostępnij test bez danych pojazdu → Kopiuj. Wklej raport do rozmowy. Zatrzymanie czyści wynik.
-8. Jeśli wybrany profil daje podejrzane liczby, porównaj je z niezależnym odczytem. Kreska oznacza brak wyniku. Procent zapełnienia nie jest wyliczany z założonego progu. Status regeneracji wymaga odpowiedniej odpowiedzi 018B.
+5. Zainstaluj przez Sideloadly jak poprzednio, z tym samym kontem i identyfikatorem aplikacji. Sprawdź w Ustawieniach aplikacji wersję 0.4.4.
+6. Na postoju w dieslu VAG włącz zapłon i zamknij inne aplikacje OBD. Otwórz DPF Insight. Jeśli zapisano adapter i włączono ponawianie, aplikacja sama spróbuje się połączyć. Przy Wi-Fi iPhone musi już być w sieci adaptera.
+7. Pierwsze użycie BLE: Adapter OBD2 → Wyszukaj w pobliżu → wybierz swój vLinker. Po połączeniu odczyty ruszą automatycznie. Nie wybieraj ręcznie profilu. W razie potrzeby Zatrzymaj odczyt odsłania tryb ręczny.
+8. Gdy zniknie wskaźnik testu, odczekaj minutę, zapisz raport przez Udostępnij test bez danych pojazdu → Kopiuj. Wyjdź na ekran główny iPhone’a i wróć do aplikacji. Sprawdź, czy odczyty same wróciły. Zapisz drugi raport przed zatrzymaniem. Ręczne rozłączenie wyłącza powrót w tej sesji.
+9. Sprawdź masę popiołu, sadzę, dystans i temperatury w porównaniu z niezależnym odczytem serwisowym. To beta. Kreska oznacza brak wyniku. Nie wyliczamy zapełnienia z uniwersalnego progu. Brak danych nie potwierdza stanu filtra.

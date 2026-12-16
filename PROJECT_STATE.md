@@ -1,4 +1,4 @@
-# DPF Insight 0.4.2 · etap 4 z 5
+# DPF Insight 0.4.4 · etap 4 z 5
 
 iPhone iOS 17+, Swift 5 w Xcode 16+, SwiftUI, SwiftData, schemat DPFInsight. Nazwa i pl.dpfinsight.preview są robocze. Zachowano 10 języków. Brak konta deweloperskiego i zespołu podpisującego. Nie publikować jako wersji zweryfikowanej.
 
@@ -8,7 +8,7 @@ Na postoju z włączonym zapłonem wybierz swój adapter (BLE lub lokalny IPv4/T
 
 ## Architektura
 
-- App, Views, Core — 5 zakładek, lokalny garaż, wybór kart, niezależne demo 23 parametrów. Aktywacja demo rozłącza sprzęt. Wartości rzeczywiste trafiają do LiveSession. Widok szczegółów podaje identyfikator zapytania. Po rozłączeniu trzeba ponownie zainicjować test.
+- App, Views, Core — 5 zakładek, lokalny garaż, wybór kart, niezależne demo 26 parametrów. Aktywacja demo rozłącza sprzęt. Wartości rzeczywiste trafiają do LiveSession. Widok szczegółów podaje identyfikator zapytania. Po rozłączeniu trzeba ponownie zainicjować test.
 - Transport/Channels.swift i Link.swift — CoreBluetooth, Network.framework. Profile GATT FFF0, FFE0, 18F0 i Nordic UART do sprawdzenia. Wi-Fi wymaga ręcznego połączenia z siecią adaptera. Kolejka z odstępem 180 ms, timeout 5 s, automatyczne ponowienie połączenia do 3 razy. Tylko ustawienia sesji adaptera oraz odczyty ECU usługami 01 i 22. Brak przełączania sesji ECU, kodowania, DTC, wymuszania regeneracji lub zapisu.
 - Core/LiveSession.swift — test, dobór profilu i odpytywanie tylko rozpoznanych kanałów. Transport/ELM.c i Signals.c — przenośne dekodery dla iOS i przyszłego Android NDK. ELM CAF1, CFC1 i H0, sprzętowa obsługa ISO-TP, kontrola długości i numerów linii ELM. Nie obsługuje surowych ramek z włączonymi nagłówkami.
 - 500 kbit/s, CAN 11 bit 7E0/7E8, alternatywnie 29 bit 18DA10F1/18DAF110 tylko OBD-II. To nie potwierdza obsługi bramek MQB evo. Brak starszego KWP. F187/F189 identyfikują numer części i wersję oprogramowania, nie kod silnika. Automatyczny wybór VAG na CAN 11-bit wymaga 2 z 3 pasujących kanałów. Sprzeczna odpowiedź paliwa blokuje test. Nazwa pojazdu w garażu nie potwierdza profilu ECU.
@@ -22,7 +22,7 @@ Na postoju z włączonym zapłonem wybierz swój adapter (BLE lub lokalny IPv4/T
 
 ## Walidacja
 
-Linux, GCC z UBSan. W katalogu projektu wykonać osobno dla obu testów:
+Linux, GCC z UBSan. W katalogu projektu wykonać osobno dla każdego testu:
 `for t in Tests/*.c; do cc -std=c11 Transport/*.c "$t" -lm -o /tmp/check-dpf && /tmp/check-dpf || exit 1; done`
 
 Testy na sztucznych ramkach, składnia Swift, struktura Xcode, zasoby i 10 lokalizacji. Brak SDK Apple, kompilacji Swift, fizycznego iPhone’a, testu adapterów i pojazdów. Zachować oznaczenie beta.
@@ -38,3 +38,10 @@ Po zgłoszeniu „Nieobsługiwany profil BLE” dla vLinker MC-IOS dodano E7810A
 
 ## 0.4.2 · Auto VAG
 Użytkownik potwierdził połączenie BLE i 4 odczyty ogólne w 0.4.1. Przy poprawnym 0100 brak 0151 i F187 nie blokuje już prób 114F i następnie 2609, jeśli pierwszy profil nie pasuje. Licznik DPF obejmuje pomiary, bez statusu i progu. NO FIELD oznacza brak obsługi szukanego pola w masce, FORMAT z liczbą podaje długość danych. Do sprawdzenia na aucie po kompilacji w Codemagic.
+
+## 0.4.3 · ponowne wykrywanie
+Po nieudanej próbie na CAN 11-bit aplikacja ponawia wybór profilu w cyklach 2 i 6. Każda próba wymaga dwóch różnych poprawnych odpowiedzi w tym samym przebiegu. Odczyty UDS wybranego profilu mają jedno ponowienie po wybranych błędach. Dekoder przyjmuje prefiks 7F 22 78 przed zgodną odpowiedzią końcową. To przypadek testowy, brak potwierdzenia w raportach z auta. Raport podaje profil żądany, liczbę powodzeń i prób oraz ostatnią kategorię błędu. Testy C i statyczne sprawdzenie projektu wykonano na Linuxie. Do weryfikacji pozostają kompilacja iOS i dwie sesje w aucie.
+
+## 0.4.4 · automatyczne połączenie
+Po otwarciu aplikacji, przy włączonym ponawianiu, wybierany jest wcześniej zapisany adapter. Automatyczny start po weryfikacji ELM. Ostatni profil zmienia tylko kolejność prób. Dwa różne kanały nadal wymagane. Rotacja wolniejszych odczytów, ponowna próba brakujących danych i ponowne wykrycie magistrali przy braku ECU. Ręczne opcje po zatrzymaniu. Lista parametrów pokazuje dostępne odczyty najpierw.
+Dodatkowe mapowania testowe na podstawie wspomnianego wyżej zestawienia Audi Q3 (§4, OBDb CC BY-SA 4.0, przeliczenie jednostek): 221ABD g, 221ABF g, 221AC1 L, 221AC9 licznik, 22179C °C. 22115E dla profilu 114F w sekundach na minuty wg https://www.t6forum.com/threads/vw-t6-custom-pid-codes-for-dpf.33964/ (przyjęto licznik 32-bit). Nie zakładać zgodności ze wszystkimi ECU. Tests/ExtraTests.c testuje sztuczne odpowiedzi podzielone na fragmenty. Brak testu iOS i rzeczywistego auta dla 0.4.4.

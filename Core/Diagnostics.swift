@@ -39,6 +39,7 @@ enum Reading: Sendable {
 
 enum Metric: String, CaseIterable, Identifiable, Sendable {
     case load, calculated, measured, ash, distance, elapsed, duration
+    case ashLimit, sinceFuel, interrupted
     case inlet, outlet, surface, pressure, highEGR, lowEGR, post1, post2, post3
     case oil, coolant, voltage, rpm, speed, engine, ecu
     var id: String { rawValue }
@@ -48,6 +49,9 @@ enum Metric: String, CaseIterable, Identifiable, Sendable {
         case .calculated: return ("Sadza obliczona", "g", "Masa sadzy oszacowana przez model pracy silnika w sterowniku.", "scalemass")
         case .measured: return ("Sadza zmierzona", "g", "Drugie oszacowanie na podstawie oporu przepływu i temperatury spalin.", "scalemass.fill")
         case .ash: return ("Masa popiołu", "g", "Niepalne pozostałości gromadzące się w filtrze również po zakończeniu regeneracji.", "square.stack.3d.up")
+        case .ashLimit: return ("Limit popiołu", "g", "Limit masy popiołu zapisany w sterowniku.", "scalemass")
+        case .sinceFuel: return ("Paliwo od regeneracji", "L", "Paliwo zużyte od ostatniej regeneracji.", "fuelpump")
+        case .interrupted: return ("Przerwane regeneracje", "", "Licznik przerwanych regeneracji według sterownika.", "pause.circle")
         case .distance: return ("Od regeneracji", "km", "Dystans od ostatniej zakończonej regeneracji.", "road.lanes")
         case .elapsed: return ("Czas od regeneracji", "min", "Czas pracy silnika od ostatniej zakończonej regeneracji.", "clock")
         case .duration: return ("Czas wypalania", "min", "Czas trwania bieżącej regeneracji. Poza cyklem wskaźnik jest nieaktywny.", "timer")
@@ -73,7 +77,7 @@ enum Metric: String, CaseIterable, Identifiable, Sendable {
     var digits: Int {
         switch self {
         case .calculated, .measured, .post1, .post2, .post3: return 2
-        case .voltage, .ash, .duration: return 1
+        case .voltage, .ash, .ashLimit, .sinceFuel, .duration: return 1
         default: return 0
         }
     }

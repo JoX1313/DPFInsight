@@ -19,6 +19,14 @@ static int payload(uint32_t req,const char *s,uint8_t *b) {
     }
     flat[n]=0;
     int pos=0, len=0, count=0, seq=0;
+    // Allow only complete service-matched pending responses before the final
+    // reply. The positive response must still match the exact requested DID.
+    if ((req>>16)==0x22) {
+        while (n>=6 && !memcmp(flat,"7F2278",6)) {
+            n-=6;
+            memmove(flat,flat+6,(size_t)n+1);
+        }
+    }
     if (strchr(flat,':')) {
         if(n<7 || flat[4]!=':') return -1;
         for(int i=0;i<3;i++){
@@ -108,6 +116,24 @@ DPFResult dpf_decode(uint32_t req,const char *s){
         case 0x221ABA: case 0x22178C:
             if(n!=2 || u16(b)==65535)return r;
             r.first=u16(b)/10.0;break;
+        case 0x221ABD: case 0x22115E: {
+            if(n!=4)return r;
+            uint32_t raw=((uint32_t)u16(b)<<16)|u16(b+2);
+            if(raw==UINT32_MAX)return r;
+            r.first=req==0x221ABD ? raw*0.00000011921 : raw/60.0;
+            break;
+        }
+        case 0x221ABF: case 0x221AC1:
+            if(n!=2 || u16(b)==65535)return r;
+            r.first=u16(b)/(req==0x221ABF ? 128.0 : 100.0);
+            if(req==0x221ABF && r.first==0)return r;
+            break;
+        case 0x221AC9:
+            if(n!=1 || b[0]==255)return r;
+            r.first=b[0];break;
+        case 0x22179C:
+            if(n!=2 || u16(b)<2231 || u16(b)>4931)return r;
+            r.first=u16(b)/10.0-273.1;break;
         case 0x221AC3:
             if(n!=2 || u16(b)==65535)return r;
             r.first=u16(b)*127.998/65535*60;break;

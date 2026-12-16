@@ -46,5 +46,12 @@ int main(void){
     const char *raw="22114F\r62 11 4F 06 26\r>";
     for(size_t i=0;raw[i];i++)elm_feed(&f,(const uint8_t*)raw+i,1);
     CHECK(0x22114F,elm_payload(&f,"22114F"),15.74);
+    CHECK(0x222609,"7F 22 78 62 26 09 04 A3",11.87);
+    CHECK(0x221ABE,"7F2278 7F2278 621ABEFE56",-4.26);
+    CHECK(0x221ABA,"621ABA0352",85);
+    assert(dpf_identity(0x22F187,"7F2278 00C 0:62F18730344C 1:393036303231",id,32));
+    const char *invalid[]={"7F2278","7F0178 62260904A3","7F2231 62260904A3",
+                           "7F2278 621ABE04A3","62260904A3 62260904A3","7F2278622609"};
+    for(size_t i=0;i<sizeof invalid/sizeof *invalid;i++)assert(!dpf_decode(0x222609,invalid[i]).valid);
     puts("Signal tests OK");
 }

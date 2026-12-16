@@ -21,8 +21,8 @@ enum Layout: String, CaseIterable {
     }
     var extra: [ELMCommand] {
         switch self {
-        case .a: return [.ashA,.inlet,.outlet,.surface]
-        case .b: return [.timeB,.inlet,.outlet,.surface]
+        case .a: return [.ashA,.timeA,.inlet,.outlet,.surface,.oilVAG]
+        case .b: return [.timeB,.ashB,.inlet,.outlet,.surface,.oilVAG,.ashLimit,.sinceFuel,.interrupted]
         default: return []
         }
     }
@@ -49,16 +49,35 @@ struct LiveSession {
     var trigger: Double?
     var samples = [Metric: Sample]()
     var results = [ELMCommand: String]()
+    var attemptsByCommand = [ELMCommand: Int]()
+    var successes = [ELMCommand: Int]()
+    var lastFailure = [ELMCommand: String]()
+    var requestedProfile = Layout.automatic
+    var retryingProfile = false
+    mutating func recordResult(_ cmd: ELMCommand, _ label: String) {
+        results[cmd] = label
+        attemptsByCommand[cmd, default: 0] += 1
+        if label == "OK" { successes[cmd, default: 0] += 1 }
+        else { lastFailure[cmd] = label }
+    }
+    private func reportLine(_ cmd: ELMCommand) -> String {
+        var line = cmd.rawValue + " " + (results[cmd] ?? "-")
+        if let total = attemptsByCommand[cmd] {
+            line += " OK=\(successes[cmd] ?? 0)/\(total)"
+            if let error = lastFailure[cmd] { line += " lastError=" + error }
+        }
+        return line
+    }
     var running: Bool { phase == .probing || phase == .running }
     var dpfCount: Int {
         let keys: [Metric] = [.calculated, .measured, .distance, .ash, .elapsed,
-                              .pressure, .inlet, .outlet, .surface]
+                              .pressure, .inlet, .outlet, .surface, .ashLimit, .sinceFuel, .interrupted]
         return keys.filter { samples[$0] != nil }.count
     }
     var report: String {
         // Only fixed identifiers and outcome categories. Never include vehicle or network identifiers.
-        (["DPF Insight 0.4.2",bus.rawValue,profile.rawValue] +
-            results.keys.sorted { $0.rawValue < $1.rawValue }.map { $0.rawValue + " " + (results[$0] ?? "-") })
+        (["DPF Insight 0.4.4",bus.rawValue,profile.rawValue, "Requested " + requestedProfile.rawValue] +
+            results.keys.sorted { $0.rawValue < $1.rawValue }.map { reportLine($0) })
             .joined(separator: "\n")
     }
     func display(_ metric: Metric) -> String {
@@ -77,12 +96,15 @@ struct LiveSession {
         case .calcA,.calcB: put(.calculated,x)
         case .measuredA,.measuredB: put(.measured,x)
         case .distanceA,.distanceB: put(.distance,x)
-        case .ashA: put(.ash,x)
-        case .timeB: put(.elapsed,x)
+        case .ashA,.ashB: put(.ash,x)
+        case .ashLimit: put(.ashLimit,x)
+        case .sinceFuel: put(.sinceFuel,x)
+        case .interrupted: put(.interrupted,x)
+        case .timeA,.timeB: put(.elapsed,x)
         case .speed: put(.speed,x)
         case .rpm: put(.rpm,x)
         case .volts: put(.voltage,x)
-        case .oil: put(.oil,x)
+        case .oil,.oilVAG: put(.oil,x)
         case .coolant: put(.coolant,x)
         case .delta: put(.pressure,x)
         case .inlet: put(.inlet,x)
@@ -112,9 +134,12 @@ extension AdapterLink {
     func startDiagnostics(bus: Bus, layout: Layout) {
         guard state == .ready, !live.running else { return }
         stopDiagnostics()
+        enableReadings()
         live.phase = .probing
         diagnosticTask = Task { [weak self] in
-            do { try await self?.probe(bus, layout) }
+            do {
+                try await self?.probe(bus, layout)
+            }
             catch { if !Task.isCancelled { self?.live.phase = .failed } }
         }
     }
@@ -135,7 +160,17 @@ extension AdapterLink {
             return String(format: "NRC %02X", Int(nrc))
         }
         let length = dpf_data_length(code, reply)
-        guard length > 0 else { return "FORMAT" }
+        guard length > 0 else {
+            // Only structural categories, never copy raw ECU data into a shared report.
+            let kind: String
+            if bytes.contains(":") { kind = "MULTILINE" }
+            else if !bytes.allSatisfy({ $0.isHexDigit }) { kind = "TEXT" }
+            else if bytes.hasPrefix("7F") { kind = "NEGATIVE" }
+            else if bytes.hasPrefix(String(format: code > 0xFFFF ? "%06X" : "%04X", code)) { kind = "ECHO" }
+            else if bytes.hasPrefix(code > 0xFFFF ? "62" : "41") { kind = "HEADER" }
+            else { kind = "OTHER" }
+            return "FORMAT " + kind + " n=" + String(bytes.count)
+        }
         if (code == 0x018B || code == 0x017A) && length == 7 ||
            code == 0x017C && length == 9 { return "NO FIELD" }
         return "FORMAT " + String(length) + " B"
@@ -145,21 +180,65 @@ extension AdapterLink {
         var chars = [CChar](repeating: 0, count: 32)
         guard let code = UInt32(cmd.rawValue, radix:16) else { return "" }
         let n = dpf_identity(code,reply,&chars,32)
-        live.results[cmd] = n > 0 ? "OK" : failureLabel(code, reply)
+        live.recordResult(cmd, n > 0 ? "OK" : failureLabel(code, reply))
         return n > 0 ? String(cString: chars) : ""
     }
     private func query(_ cmd: ELMCommand) async throws -> DPFResult {
         let reply = try await ask(cmd)
         guard let number = UInt32(cmd.rawValue, radix: 16) else { throw CancellationError() }
         let reading = dpf_decode(number,reply)
-        live.results[cmd] = reading.valid == 1 ? "OK" : failureLabel(number, reply)
+        live.recordResult(cmd, reading.valid == 1 ? "OK" : failureLabel(number, reply))
         return reading
     }
-    private func probe(_ selection: Bus, _ requested: Layout) async throws {
+    // Each pass needs two different matching channels from the same layout.
+    // Never reuse a previous connection's samples or infer a layout from the adapter.
+    private func detectVAG(_ requested: Layout, hasTemps: Bool) async throws -> [ELMCommand] {
+        // A hint only: recheck the full fingerprint even on the same adapter.
+        let preferA = UserDefaults.standard.string(forKey: "lastLayout") == Layout.a.rawValue
+        let order: [Layout] = preferA ? [.a, .b] : [.b, .a]
+        let candidates = requested == .automatic ? order : [requested]
+        for candidate in candidates where !candidate.fingerprint.isEmpty {
+            var matches = [(ELMCommand, DPFResult)]()
+            for cmd in candidate.fingerprint {
+                let result = try await readWithRetry(cmd)
+                if result.valid == 1 { matches.append((cmd, result)) }
+            }
+            guard matches.count >= 2 else { continue }
+            UserDefaults.standard.set(candidate.rawValue, forKey: "lastLayout")
+            live.profile = candidate
+            for (cmd, result) in matches { live.apply(cmd, result) }
+            // Revisit even the fingerprint channel that missed the first pass.
+            var channels = candidate.fingerprint
+            for cmd in candidate.extra {
+                if cmd == .oilVAG && live.samples[.oil] != nil { continue }
+                if hasTemps && cmd == .inlet && live.samples[.inlet] != nil { continue }
+                if hasTemps && cmd == .outlet && live.samples[.outlet] != nil { continue }
+                let result = try await readWithRetry(cmd)
+                if result.valid == 1 {
+                    channels.append(cmd)
+                    live.apply(cmd, result)
+                }
+            }
+            return channels
+        }
+        return []
+    }
+
+    private func readWithRetry(_ cmd: ELMCommand) async throws -> DPFResult {
+        let first = try await query(cmd)
+        guard first.valid != 1, cmd.rawValue.hasPrefix("22"),
+              let reason = live.results[cmd],
+              reason.hasPrefix("FORMAT") || reason == "N/A" || reason == "NRC 78" else { return first }
+        try await Task.sleep(for: .milliseconds(450))
+        return try await query(cmd)
+    }
+
+    private func probe(_ selection: Bus, _ requested: Layout, retry: Bool = true) async throws {
         let buses: [Bus] = selection == .automatic ? (requested.fingerprint.isEmpty ? [.can11,.can29] : [.can11]) : [selection]
         var detected = false
         for bus in buses {
             live = LiveSession(phase: .probing, bus: bus)
+            live.requestedProfile = requested
             var configured = true
             for command in bus.setup {
                 let ok = try await ask(command) == "OK"
@@ -167,7 +246,11 @@ extension AdapterLink {
                 if !ok { configured = false; break }
             }
             if !configured { continue }
-            let support = try await query(.supported)
+            var support = try await query(.supported)
+            if support.valid != 1 && bus == .can11 {
+                try await Task.sleep(for: .milliseconds(500))
+                support = try await query(.supported)
+            }
             var part = ""
             if bus == .can11 && requested != .standard { part = try await readID(.part) }
             if support.valid == 1 || !part.isEmpty {
@@ -180,9 +263,18 @@ extension AdapterLink {
                 break
             }
         }
-        guard detected else { live.phase = .failed; return }
+        guard detected else {
+            // The adapter may be ready before the ECU on ignition.
+            if retry && selection == .automatic && requested == .automatic {
+                try await Task.sleep(for: .seconds(3))
+                try await probe(selection, requested, retry: false)
+            } else {
+                live.phase = .failed
+            }
+            return
+        }
         let fuel = try await query(.fuel)
-        // The user explicitly starts a VAG diesel test. Never override a contrary fuel response.
+        // Stop immediately on a known non-diesel response.
         if fuel.valid == 1 && ![4,19,23].contains(Int(fuel.first)) { live.phase = .failed; return }
         var accepted = [ELMCommand]()
         let standard: [ELMCommand] = [.regen,.delta,.temps,.rpm,.coolant,.oil,.speed,.volts]
@@ -190,39 +282,60 @@ extension AdapterLink {
             let response = try await query(cmd)
             if response.valid == 1 { accepted.append(cmd); live.apply(cmd,response) }
         }
-        let candidates: [Layout] = requested == .automatic ? [.a,.b] : [requested]
-        // Manufacturer-specific definitions are documented only at 7E0/7E8.
-        // Missing fuel and part IDs are inconclusive. Require two actual DPF responses.
-        if live.bus == .can11 && requested != .standard {
-            for candidate in candidates where !candidate.fingerprint.isEmpty {
-                var matches = [(ELMCommand,DPFResult)]()
-                for cmd in candidate.fingerprint {
-                    let result = try await query(cmd)
-                    if result.valid == 1 { matches.append((cmd,result)) }
-                }
-                guard matches.count >= 2 else { continue }
-                live.profile = candidate
-                for (cmd,result) in matches { accepted.append(cmd); live.apply(cmd,result) }
-                for cmd in candidate.extra {
-                    if (cmd == .inlet || cmd == .outlet) && accepted.contains(.temps) { continue }
-                    let result = try await query(cmd)
-                    if result.valid == 1 { accepted.append(cmd); live.apply(cmd,result) }
-                }
-                break
-            }
+        let tryVAG = live.bus == .can11 && requested != .standard
+        if tryVAG {
+            let channels = try await detectVAG(requested, hasTemps: accepted.contains(.temps))
+            accepted += channels
         }
         guard !accepted.isEmpty else { live.phase = .failed; return }
         live.phase = .running
         let fast: Set<ELMCommand> = [.regen,.delta,.temps,.inlet,.outlet,.rpm,.speed,.calcA,.calcB]
-        let hasFast = accepted.contains { fast.contains($0) }
-        var cycle = 0
+        // Two additional passes interleaved with normal OBD polling, then stop probing.
+        var recoveryCycles = tryVAG && live.profile == .standard ? [2, 6] : []
+        live.retryingProfile = !recoveryCycles.isEmpty
+        var ticks = 0
+        var slowIndex = 0
+        var checkMissing = [ELMCommand]()
+        var checkedExtras = false
         var misses = 0
         while !Task.isCancelled {
             try await Task.sleep(for: .seconds(1))
-            cycle = (cycle+1)%4
-            var received = false
-            for cmd in accepted where cycle == 0 || fast.contains(cmd) || !hasFast {
+
+            ticks += 1
+            if recoveryCycles.first == ticks {
+                recoveryCycles.removeFirst()
+                let channels = try await detectVAG(requested, hasTemps: accepted.contains(.temps))
+                if !channels.isEmpty {
+                    recoveryCycles.removeAll()
+                    accepted += channels
+                }
+            }
+            live.retryingProfile = !recoveryCycles.isEmpty
+            if live.profile != .standard && !checkedExtras {
+                checkedExtras = true
+                checkMissing = live.profile.extra.filter { live.results[$0] != nil && !accepted.contains($0) }
+                if !accepted.contains(.regen) { checkMissing.append(.regen) }
+                if !accepted.contains(.delta) { checkMissing.append(.delta) }
+            }
+            // One more check for each missing auxiliary reading, spread over time.
+            if ticks.isMultiple(of: 2), !checkMissing.isEmpty {
+                let cmd = checkMissing.removeFirst()
                 let result = try await query(cmd)
+                if result.valid == 1 {
+                    accepted.append(cmd)
+                    live.apply(cmd, result)
+                }
+            }
+            // Avoid long pauses in RPM and temperature updates as more channels appear.
+            var batch = accepted.filter { fast.contains($0) }
+            let slow = accepted.filter { !fast.contains($0) }
+            for _ in 0..<min(3, slow.count) {
+                batch.append(slow[slowIndex % slow.count])
+                slowIndex = (slowIndex + 1) % slow.count
+            }
+            var received = false
+            for cmd in batch {
+                let result = try await readWithRetry(cmd)
                 live.apply(cmd,result)
                 if result.valid == 1 { received = true }
             }

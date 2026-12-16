@@ -73,9 +73,9 @@ struct RootView: View {
                 .presentationDragIndicator(.visible)
         }
         .environmentObject(model).environmentObject(link)
-        .onChange(of: activity) { _, phase in
+        .onChange(of: activity, initial: true) { _, phase in
             if phase == .background { link.suspend() }
-            else if phase == .active && !model.demo { link.resume() }
+            else if phase == .active && introduced && !model.demo { link.resume() }
         }
         .task(id: model.demo && activity == .active) {
             if activity == .active && model.demo { await model.run() }
