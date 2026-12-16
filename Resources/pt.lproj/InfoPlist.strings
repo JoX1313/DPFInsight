@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "Localizar e ligar ao adaptador OBD2 Bluetooth para o testar.";
+"NSLocalNetworkUsageDescription" = "Testar o adaptador OBD2 no endereço Wi-Fi local indicado.";

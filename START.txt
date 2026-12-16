@@ -1,0 +1,119 @@
+DPF INSIGHT 0.4  |  WINDOWS 11 → GITHUB → IPHONE
+==================================================
+
+ZIP zawiera projekt iOS. Plik DPFInsight.ipa powstanie dopiero po udanej
+kompilacji w GitHub Actions. Nie instaluj ZIP-a w Sideloadly.
+Wymagany iPhone z iOS 17 lub nowszym, kabel USB z transmisją danych
+oraz dostęp do internetu. Do kompilacji nie potrzebujesz konta Apple.
+Nie umieszczaj loginów, haseł, certyfikatów ani kodów SMS w repozytorium.
+
+1. Przygotuj prywatne repozytorium
+
+• Na komputerze rozpakuj pobrany ZIP przez „Wyodrębnij wszystkie”.
+  Otwórz folder DPFInsight, w którym leży ten plik.
+• Załóż konto na https://github.com/signup i potwierdź adres e-mail.
+  Jeśli masz już konto, zaloguj się.
+• Na https://github.com/new wpisz DPFInsight, zaznacz Private.
+  Dodaj README, żeby powstała domyślna gałąź main. Kliknij Create repository.
+• Pobierz GitHub Desktop z https://desktop.github.com/ i zaloguj się
+  przez File → Options → Accounts → Sign in to GitHub.com.
+• Wybierz File → Clone repository → GitHub.com, wskaż własne DPFInsight
+  i kliknij Clone. Wybierz Repository → Show in Explorer.
+• Skopiuj do otwartego katalogu CAŁĄ ZAWARTOŚĆ rozpakowanego folderu
+  DPFInsight (Ctrl+A, Ctrl+C, Ctrl+V). Nie kopiuj samego folderu ani ZIP-a.
+  Nie usuwaj katalogu .git. Obok README muszą leżeć App, Core, Views,
+  Transport, Tests, Resources, Scripts, DPFInsight.xcodeproj i .github.
+  W razie potrzeby w Eksploratorze włącz Widok → Pokaż → Ukryte elementy.
+• W GitHub Desktop sprawdź, czy Changes zawiera .github/workflows/iphone.yml.
+  W Summary wpisz „DPF Insight v4”, kliknij Commit to main, potem Push origin.
+  Ten krok przesyła kod na Twoje prywatne konto. Nie uruchamia kompilacji.
+
+2. Sprawdź limit, zbuduj i pobierz IPA
+
+• GitHub → zdjęcie profilowe → Settings → Billing and licensing.
+  Sprawdź aktualne wykorzystanie Actions i dostępne środki. Prywatne
+  repozytoria mają ograniczony pakiet. macOS zużywa go szybciej niż Linux.
+  Jeśli masz metodę płatności, przed startem sprawdź egzekwowany budżet
+  Actions z blokowaniem wydatków ponad limit. Jeżeli nie masz pewności,
+  że nie będzie opłaty, nie uruchamiaj zadania. Nie trzeba dodawać karty.
+• Otwórz swoje repozytorium na github.com → Actions. Jeżeli Actions są
+  wyłączone, sprawdź Settings → Actions → General. Potrzebne są oficjalne
+  akcje GitHuba checkout i upload-artifact.
+• Po lewej wybierz „DPF Insight - iPhone IPA”. Po prawej Run workflow,
+  gałąź main, następnie zielony Run workflow. Kliknij tylko raz.
+  Kompilacja ma limit 12 minut pracy maszyny. Czekanie w kolejce może
+  wydłużyć cały proces. Zamknięcie strony nie anuluje zadania.
+• Otwórz najnowsze uruchomienie. Po zielonym wyniku w sekcji Artifacts
+  pobierz plik DPFInsight.ipa. Jeśli przeglądarka pobrała ZIP zawierający
+  IPA, wyodrębnij tylko zewnętrzny ZIP. Sam plik .ipa zostaw w całości.
+  Artefakt jest przechowywany przez 3 dni. Zachowaj lokalną kopię.
+• Opcjonalnie porównaj SHA-256 z końcem logu kompilacji. W folderze
+  pobierania otwórz PowerShell i wpisz
+  Get-FileHash .\DPFInsight.ipa -Algorithm SHA256
+
+Gdy nie ma Run workflow, sprawdź gałąź domyślną i ścieżkę pliku.
+W zakładce Code powinno być .github/workflows/iphone.yml bez dodatkowego
+folderu DPFInsight przed .github. Po czerwonym wyniku sprawdź zadanie
+iphone → Testy i kompilacja na iPhone. W Artifacts może być build-log.
+Prześlij pierwszy wiersz z „error:” i kilka sąsiednich linii do analizy,
+po usunięciu danych prywatnych. Nie powtarzaj bez zmian nieudanego buildu.
+
+3. Instalacja testowa przez Sideloadly
+
+• To zewnętrzne narzędzie, które podpisuje aplikację przy użyciu konta
+  Apple. Używaj wyłącznie https://sideloadly.io/ i własnego pliku IPA.
+  Zapoznaj się z zasadami narzędzia. Możesz użyć odrębnego konta Apple
+  do testów. Nie wysyłaj nikomu hasła ani kodów weryfikacyjnych.
+• Dla typowego Windows 11 x64 pobierz wersję 64-bit. Producent wymaga
+  instalatorów iTunes oraz iCloud dla Windows ze strony Apple. Odnośniki
+  Web iTunes 64-bit i Web iCloud znajdują się na stronie Sideloadly.
+  Sprawdź zgodność z już zainstalowanymi wersjami, zanim zmienisz programy.
+• Podłącz odblokowanego iPhone’a przewodem. Na swoim komputerze zaakceptuj
+  „Zaufaj temu komputerowi” i wpisz kod blokady na telefonie.
+• Uruchom Sideloadly. W iDevice wybierz swój iPhone. Przeciągnij
+  DPFInsight.ipa na pole IPA. Wybierz standardowe podpisanie Apple ID,
+  wprowadź konto Apple i kliknij Start. Jeśli chcesz uniknąć zapisywania
+  danych logowania, nie włączaj zapamiętywania hasła i automatycznego
+  odnawiania. Wykonaj weryfikację Apple, jeśli będzie wymagana.
+• Po zakończeniu, jeśli iOS wymaga zaufania własnemu profilowi, otwórz
+  Ustawienia → Ogólne → VPN i urządzenia zarządzane. Potwierdź wyłącznie
+  profil swojego konta. Nie zatwierdzaj obcych profili.
+• Jeśli system tego wymaga, wejdź w Ustawienia → Prywatność i ochrona
+  → Tryb deweloperski. Umożliwia uruchamianie lokalnych aplikacji
+  deweloperskich i ogranicza niektóre zabezpieczenia iOS. Włączenie
+  wymaga restartu i ponownego potwierdzenia. Opcja może pojawić się
+  dopiero po próbie instalacji. Otwórz DPF Insight.
+• Przy bezpłatnym koncie podpis zwykle wygasa po 7 dniach. Odnów go
+  przez ponowne zainstalowanie zachowanego IPA z tym samym kontem
+  i identyfikatorem. Nie wymaga to ponownego budowania w GitHubie.
+  Nie usuwaj wcześniej aplikacji, jeśli zależy Ci na danych garażu.
+  Gdy komputer nie widzi telefonu, sprawdź kabel danych, odblokowanie,
+  zaufanie i wykrywanie urządzenia w iTunes.
+
+4. Pierwszy test vLinker MC+
+
+• Testuj na postoju. Włóż adapter do gniazda OBD2 i włącz zapłon.
+  Zamknij aplikacje korzystające z adaptera, np. Car Scanner.
+• W aplikacji wybierz „Wybierz adapter” albo „Ustawienia → Adapter OBD2”.
+  Jeśli widzisz żółty pasek DEMO, wybierz „Wyjdź”.
+• Włącz Bluetooth w iPhonie. W aplikacji wybierz Bluetooth LE →
+  Wyszukaj w pobliżu. Zezwól na dostęp i wybierz swój vLinker.
+  Połączenie BLE inicjujesz z poziomu aplikacji.
+• Dla osobnego adaptera Wi-Fi najpierw dołącz do jego sieci w iOS.
+  Zezwól na dostęp do sieci lokalnej i podaj IPv4 i port producenta.
+• Po „Adapter połączony” otwórz Monitor. W dieslu VAG pozostaw Auto
+  i naciśnij „Sprawdź kompatybilność”. Otwórz Parametry. Kreska oznacza
+  brak odczytu. Sam odczyt napięcia nie potwierdza obsługi DPF.
+• Przed zatrzymaniem odczytu wybierz w Monitorze „Udostępnij test bez
+  danych pojazdu”. Skopiuj tekst do Notatek lub zachowaj w Plikach.
+  Raport zawiera wyniki zapytań bez VIN-u i wartości pomiarowych.
+  Przy błędach połączenia zajrzyj do Adapter OBD2 → Dziennik lokalny.
+• Profile są eksperymentalne. Zweryfikuj odczyty niezależnym narzędziem.
+  Aplikacja nie uruchamia regeneracji serwisowej. Nie obsługuj jej w ruchu.
+
+Pomoc
+https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow
+https://docs.github.com/en/actions/concepts/billing-and-usage
+https://sideloadly.io/
+https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/
+https://developer.apple.com/help/account/basics/about-your-developer-account

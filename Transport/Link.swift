@@ -1,0 +1,295 @@
+import Foundation
+import Combine
+
+// Adapter settings and fixed read-only services 01 and 22.
+// No arbitrary user input or ECU commands can be enqueued.
+enum ELMCommand: String {
+    case protocol11 = "ATTP6", protocol29 = "ATTP7"
+    case headersOff = "ATH0", formatOn = "ATCAF1", flowOn = "ATCFC1"
+    case tx11 = "ATSH7E0", rx11 = "ATCRA7E8"
+    case priority = "ATCP18", tx29 = "ATSHDA10F1", rx29 = "ATCRA18DAF110"
+    case supported = "0100", fuel = "0151", speed = "010D", rpm = "010C"
+    case oil = "015C", coolant = "0105", volts = "0142"
+    case regen = "018B", delta = "017A", temps = "017C"
+    case part = "22F187", software = "22F189"
+    case calcA = "22114F", measuredA = "22114E", distanceA = "221156"
+    case calcB = "222609", measuredB = "221ABE", distanceB = "221ABA"
+    case inlet = "2211B2", outlet = "2210F9", surface = "221044"
+    case ashA = "22178C", timeB = "221AC3"
+    case identify = "ATI", echoOff = "ATE0", linefeedsOff = "ATL0", voltage = "ATRV"
+}
+
+@MainActor protocol Channel: AnyObject {
+    var event: ((LinkEvent) -> Void)? { get set }
+    func start(_ endpoint: Endpoint?)
+    func write(_ data: Data)
+    func close()
+}
+
+enum LinkEvent {
+    case found(Adapter), opened, bytes(Data), failure(LinkState)
+}
+
+enum LinkState: String {
+    case idle = "Brak połączenia"
+    case scanning = "Wyszukiwanie…"
+    case empty = "Nie wykryto adaptera"
+    case choose = "Wybierz adapter"
+    case opening = "Łączenie…"
+    case verifying = "Test ELM327"
+    case ready = "Adapter połączony"
+    case retrying = "Ponawianie…"
+    case bluetooth = "Włącz Bluetooth"
+    case denied = "Zezwól na Bluetooth w ustawieniach"
+    case unsupported = "Nieobsługiwany profil BLE"
+    case network = "Sprawdź Wi-Fi, adres i dostęp do sieci lokalnej"
+    case timeout = "Brak odpowiedzi"
+    case lost = "Utracono połączenie"
+    case invalid = "Nieprawidłowa odpowiedź ELM327"
+}
+
+struct Entry: Identifiable {
+    let id = UUID()
+    let time = Date()
+    let state: LinkState
+    let command: String
+}
+
+@MainActor
+final class AdapterLink: ObservableObject, AdapterTransport {
+    @Published var live = LiveSession()
+    var diagnosticTask: Task<Void, Never>?
+    @Published private(set) var state = LinkState.idle
+    @Published private(set) var devices = [Adapter]()
+    @Published private(set) var saved: Adapter?
+    @Published private(set) var active: Adapter?
+    @Published private(set) var identity = ""
+    @Published private(set) var voltage = ""
+    @Published private(set) var log = [Entry]()
+    @Published var automatic = UserDefaults.standard.object(forKey: "autoLink") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(automatic, forKey: "autoLink")
+            if !automatic && state == .retrying { disconnect() }
+        }
+    }
+    private var channel: (any Channel)?
+    private var deadline: Task<Void, Never>?
+    private var schedule: Task<Void, Never>?
+    private var poll: Task<Void, Never>?
+    private var attempts = 0
+    private var generation = UUID()
+    private var frame = ElmFrame()
+    private typealias Job = (command: ELMCommand, callback: (String?) -> Void)
+    private var pending = [Job]()
+    private var current: Job?
+    private var cooling = false
+    private var resumeDevice: Adapter?
+    var busy: Bool { [.opening, .verifying, .retrying, .ready, .scanning].contains(state) }
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: "adapter") {
+            saved = try? JSONDecoder().decode(Adapter.self, from: data)
+        }
+    }
+
+    static func networkDevice(host: String, port: String) -> Adapter? {
+        let octets = host.split(separator: ".", omittingEmptySubsequences: false)
+        guard octets.count == 4, octets.allSatisfy({ part in
+            guard let byte = UInt8(part) else { return false }
+            return String(byte) == String(part)
+        }), let first = UInt8(octets[0]), let second = UInt8(octets[1]),
+        first == 10 || (first == 192 && second == 168) ||
+        (first == 172 && (16...31).contains(second)) || (first == 169 && second == 254),
+        let p = UInt16(port), p > 0 else { return nil }
+        return Adapter(id: .wifi(host: host, port: p), name: "Wi-Fi · \(host):\(p)")
+    }
+
+    private func record(_ status: LinkState, _ cmd: String = "") {
+        if cmd.isEmpty { state = status }
+        log.insert(Entry(state: status, command: cmd), at: 0)
+        if log.count > 40 { log.removeLast() }
+    }
+
+    func clearLog() { log.removeAll() }
+    func forget() {
+        disconnect()
+        UserDefaults.standard.removeObject(forKey: "adapter")
+        saved = nil
+    }
+    func suspend() {
+        let next = automatic ? active : nil
+        disconnect()
+        resumeDevice = next
+    }
+    func resume() {
+        if automatic, let next = resumeDevice { connect(next) }
+        resumeDevice = nil
+    }
+    func scan() {
+        disconnect()
+        devices.removeAll()
+        record(.scanning)
+        open(BLEChannel(), nil)
+    }
+    func stopScanning() {
+        guard state == .scanning else { return }
+        reset()
+        record(devices.isEmpty ? .empty : .choose)
+    }
+    func connect(_ device: Adapter) {
+        disconnect()
+        begin(device)
+    }
+    private func begin(_ device: Adapter) {
+        active = device
+        record(.opening)
+        switch device.id {
+        case .wifi: open(WiFiChannel(), device.id)
+        case .bluetooth: open(BLEChannel(), device.id)
+        }
+    }
+    private func open(_ source: any Channel, _ endpoint: Endpoint?) {
+        channel = source
+        let token = generation
+        source.event = { [weak self] event in
+            guard let self, self.generation == token else { return }
+            self.handle(event)
+        }
+        arm(endpoint == nil ? 10 : 24)
+        source.start(endpoint)
+    }
+    private func arm(_ seconds: Int) {
+        deadline?.cancel()
+        deadline = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            if self.state == .scanning { self.stopScanning() }
+            else { self.fail(.timeout) }
+        }
+    }
+    private func handle(_ event: LinkEvent) {
+        switch event {
+        case .found(let device):
+            if !devices.contains(where: { $0.id == device.id }) { devices.append(device) }
+        case .failure(let reason): fail(reason)
+        case .opened:
+            guard state == .opening else { return }
+            record(.verifying)
+            request(.identify) { [weak self] response in
+                guard let self, let response else { return }
+                let tags = ["ELM", "VLINK", "OBDLINK", "STN", "VGATE", "CARISTA", "VEEPEAK"]
+                guard tags.contains(where: { response.contains($0) }) else { self.fail(.invalid); return }
+                self.identity = String(response.prefix(64))
+                self.format(.echoOff)
+            }
+        case .bytes(let data):
+            guard let job = current else { return }
+            let status = data.withUnsafeBytes { raw in
+                elm_feed(&frame, raw.bindMemory(to: UInt8.self).baseAddress, raw.count)
+            }
+            if status == 0 { return }
+            let parsed: String? = job.command.rawValue.withCString { echo in
+                guard let payload = elm_payload(&frame, echo) else { return nil }
+                return String(cString: payload)
+            }
+            let unsupportedReply = (state == .ready && frame.result == -2)
+            guard let response = parsed ?? (unsupportedReply ? "—" : nil) else { fail(.invalid); return }
+            deadline?.cancel()
+            current = nil
+            cooling = true
+            schedule = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                self.cooling = false
+                self.pump()
+            }
+            job.callback(response)
+        }
+    }
+    private func format(_ command: ELMCommand) {
+        request(command) { [weak self] value in
+            guard let self, let value else { return }
+            guard value == "OK" else { self.fail(.invalid); return }
+            if command == .echoOff { self.format(.linefeedsOff); return }
+            self.attempts = 0
+            self.saved = self.active
+            if let device = self.saved, let data = try? JSONEncoder().encode(device) {
+                UserDefaults.standard.set(data, forKey: "adapter")
+            }
+            self.record(.ready)
+            self.checkVoltage()
+        }
+    }
+    private func checkVoltage() {
+        request(.voltage) { [weak self] result in
+            guard let self, let result else { return }
+            let raw = result.replacingOccurrences(of: " ", with: "")
+            guard raw.hasSuffix("V"), let number = Double(raw.dropLast()), (0...60).contains(number)
+            else { self.voltage = "—"; self.heartbeat(); return }
+            self.voltage = number.formatted(.number.precision(.fractionLength(1))) + " V"
+            self.poll = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
+                guard !Task.isCancelled, self?.state == .ready else { return }
+                self?.checkVoltage()
+            }
+        }
+    }
+    private func heartbeat() {
+        poll = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+            guard !Task.isCancelled, self?.state == .ready else { return }
+            self?.request(.identify) { [weak self] answer in
+                if answer != nil { self?.heartbeat() }
+            }
+        }
+    }
+    func request(_ command: ELMCommand, completion: @escaping (String?) -> Void) {
+        guard state == .ready || state == .verifying, pending.count < 12 else { completion(nil); return }
+        pending.append((command, completion))
+        pump()
+    }
+    private func pump() {
+        guard current == nil, !pending.isEmpty, !cooling, let channel else { return }
+        let job = pending.removeFirst()
+        current = job
+        frame = ElmFrame()
+        record(state, job.command.rawValue)
+        arm(5)
+        channel.write(Data((job.command.rawValue + "\r").utf8))
+    }
+    private func reset() {
+        stopDiagnostics()
+        generation = UUID()
+        deadline?.cancel(); schedule?.cancel(); poll?.cancel()
+        channel?.event = nil
+        channel?.close()
+        channel = nil
+        let jobs = [current].compactMap { $0 } + pending
+        pending.removeAll(); current = nil; cooling = false
+        identity = ""; voltage = ""; active = nil
+        state = .idle
+        for job in jobs { job.callback(nil) }
+    }
+    func disconnect() {
+        let wasBusy = busy
+        reset()
+        attempts = 0
+        resumeDevice = nil
+        if wasBusy { record(.idle) }
+    }
+    private func fail(_ reason: LinkState) {
+        let device = active
+        reset()
+        record(reason)
+        guard automatic, attempts < 3, let device,
+              [.lost, .network, .timeout].contains(reason) else { return }
+        attempts += 1
+        let delay: Int = 1 << attempts
+        record(.retrying)
+        schedule = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard let self, !Task.isCancelled, self.automatic else { return }
+            self.begin(device)
+        }
+    }
+}

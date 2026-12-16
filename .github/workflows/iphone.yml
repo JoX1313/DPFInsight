@@ -1,0 +1,38 @@
+name: DPF Insight - iPhone IPA
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dpf-insight-iphone
+  cancel-in-progress: false
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Testy i kompilacja na iPhone
+        shell: bash
+        run: bash Scripts/build.sh
+      - name: Pobierz IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: DPFInsight-unsigned
+          path: out/DPFInsight.ipa
+          archive: false
+          if-no-files-found: error
+          retention-days: 3
+      - name: Log kompilacji
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: build-log
+          path: out/build.log
+          if-no-files-found: ignore
+          retention-days: 3

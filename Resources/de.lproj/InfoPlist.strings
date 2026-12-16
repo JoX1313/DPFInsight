@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "Bluetooth-OBD2-Adapter suchen, verbinden und Antwort prüfen.";
+"NSLocalNetworkUsageDescription" = "OBD2-Adapter an der eingegebenen lokalen WLAN-Adresse testen.";

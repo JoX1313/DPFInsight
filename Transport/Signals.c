@@ -1,0 +1,116 @@
+#include "Signals.h"
+#include <ctype.h>
+#include <string.h>
+
+static int nibble(char c) {
+    if(c>='0' && c<='9') return c-'0';
+    if(c>='A' && c<='F') return c-'A'+10;
+    return -1;
+}
+// ELM autoformat removes ISO-TP PCI. For long frames it emits LEN 0: ... 1: ...
+static int payload(uint32_t req,const char *s,uint8_t *b) {
+    if (!s) return -1;
+    char flat[180];
+    int n=0;
+    for (;*s;s++) {
+        if (isspace((unsigned char)*s)) continue;
+        if (n>=179) return -1;
+        flat[n++]=(char)toupper((unsigned char)*s);
+    }
+    flat[n]=0;
+    int pos=0, len=0, count=0, seq=0;
+    if (strchr(flat,':')) {
+        if(n<7 || flat[4]!=':') return -1;
+        for(int i=0;i<3;i++){
+            int v=nibble(flat[i]); if(v<0) return -1;
+            len=16*len+v;
+        }
+        if(len<8 || len>64) return -1;
+        pos=3;
+    }
+    while(pos<n){
+        if(len && (count==0 || (count>=6 && (count-6)%7==0))){
+            if(pos+2>n || nibble(flat[pos])!=seq++ || flat[pos+1]!=':') return -1;
+            pos+=2;
+        }
+        if(pos+2>n || count>=64) return -1;
+        int a=nibble(flat[pos]),d=nibble(flat[pos+1]);
+        if(a<0 || d<0) return -1;
+        b[count++]=(uint8_t)(a*16+d);
+        pos+=2;
+    }
+    if(len && count!=len) return -1;
+    int uds=(req>>16)==0x22;
+    int head=uds?3:2;
+    if(!uds && (req>>8)!=1) return -1;
+    if(count<=head || b[0]!=(uds?0x62:0x41) || b[head-1]!=(req&255)) return -1;
+    if(uds && b[1]!=((req>>8)&255)) return -1;
+    memmove(b,b+head,(size_t)(count-head));
+    return count-head;
+}
+
+int dpf_identity(uint32_t req,const char *s,char *out,int capacity){
+    if(!out || (req!=0x22F187 && req!=0x22F189))return 0;
+    uint8_t bytes[64];
+    int n=payload(req,s,bytes);
+    if(n<=0 || n>=capacity || n>20) return 0;
+    while(n && (bytes[n-1]==0 || bytes[n-1]==' ')) n--;
+    int j=0;
+    for(int i=0;i<n;i++){
+        if(bytes[i]==' ') continue;
+        if(!isalnum(bytes[i]) && bytes[i]!='-' && bytes[i]!='.')return 0;
+        out[j++]=(char)toupper(bytes[i]);
+    }
+    out[j]=0;
+    return j;
+}
+static unsigned u16(const uint8_t *b){return 256u*b[0]+b[1];}
+static int s16(const uint8_t *b){int x=(int)u16(b);return x>=32768?x-65536:x;}
+DPFResult dpf_decode(uint32_t req,const char *s){
+    uint8_t b[64]={0};
+    DPFResult r={0};
+    int n=payload(req,s,b);
+    if(n<1) return r;
+    r.mask=1;
+    switch(req){
+        case 0x0100: if(n!=4) return r; r.first=1;break;
+        case 0x0151: case 0x010D: if(n!=1)return r;r.first=b[0];break;
+        case 0x0105: case 0x015C: if(n!=1)return r;r.first=b[0]-40;break;
+        case 0x010C: if(n!=2)return r;r.first=u16(b)/4.0;break;
+        case 0x0142: if(n!=2)return r;r.first=u16(b)/1000.0;break;
+        case 0x017A:
+            if(n!=7 || !(b[0]&1))return r;
+            r.first=s16(b+1)/10.0;break; // kPa / 0.1 -> hPa
+        case 0x017C:
+            if(n!=9 || !(b[0]&3))return r;
+            r.mask=b[0]&3;
+            r.first=u16(b+1)/10.0-40;
+            r.second=u16(b+3)/10.0-40;break;
+        case 0x018B:
+            if(n!=7 || !(b[0]&17))return r;
+            r.mask=b[0]&19;
+            r.first=b[1]&3;
+            r.second=b[2]*100.0/255;break;
+        case 0x22114E: case 0x221ABE: case 0x222609:
+            if(n!=2 || u16(b)==0x7fff || u16(b)==0x8000)return r;
+            r.first=s16(b)/100.0;break;
+        case 0x22114F:
+            if(n!=2 || u16(b)==0xffff)return r;
+            r.first=u16(b)/100.0;break;
+        case 0x221156:
+            if(n!=4 || (u16(b)==65535 && u16(b+2)==65535))return r;
+            r.first=(65536.0*u16(b)+u16(b+2))/1000.0;break;
+        case 0x221ABA: case 0x22178C:
+            if(n!=2 || u16(b)==65535)return r;
+            r.first=u16(b)/10.0;break;
+        case 0x221AC3:
+            if(n!=2 || u16(b)==65535)return r;
+            r.first=u16(b)*127.998/65535*60;break;
+        case 0x2211B2: case 0x2210F9: case 0x221044:
+            if(n!=2 || u16(b)==65535)return r;
+            r.first=u16(b)/10.0-273.1;break;
+        default: return r;
+    }
+    r.valid=1;
+    return r;
+}

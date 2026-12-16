@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "Vyhledání a test připojení adaptéru OBD2 přes Bluetooth.";
+"NSLocalNetworkUsageDescription" = "Test adaptéru OBD2 na zadané místní adrese Wi-Fi.";

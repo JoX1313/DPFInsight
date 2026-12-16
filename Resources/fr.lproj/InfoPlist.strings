@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "Détecter et tester votre adaptateur OBD2 Bluetooth.";
+"NSLocalNetworkUsageDescription" = "Tester votre adaptateur OBD2 à l’adresse Wi-Fi locale saisie.";

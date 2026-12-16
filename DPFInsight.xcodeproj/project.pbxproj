@@ -1,0 +1,532 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		000000000000000000000065 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "App/DPFInsightApp.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000C9 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000065;
+		};
+		000000000000000000000066 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Core/Diagnostics.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000CA = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000066;
+		};
+		000000000000000000000067 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Core/LiveSession.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000CB = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000067;
+		};
+		000000000000000000000068 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Core/MonitorModel.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000CC = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000068;
+		};
+		000000000000000000000069 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Transport/Channels.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000CD = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000069;
+		};
+		00000000000000000000006A = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Transport/Link.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000CE = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000006A;
+		};
+		00000000000000000000006B = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Views/AdapterView.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000CF = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000006B;
+		};
+		00000000000000000000006C = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Views/FilterDrawing.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000D0 = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000006C;
+		};
+		00000000000000000000006D = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Views/LivePanel.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000D1 = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000006D;
+		};
+		00000000000000000000006E = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Views/MonitorView.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000D2 = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000006E;
+		};
+		00000000000000000000006F = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Views/ParametersView.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000D3 = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000006F;
+		};
+		000000000000000000000070 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.swift";
+			path = "Views/SetupViews.swift";
+			sourceTree = "<group>";
+		};
+		0000000000000000000000D4 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000070;
+		};
+		00000000000000000000012D = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.c.c";
+			path = "Transport/ELM.c";
+			sourceTree = "<group>";
+		};
+		00000000000000000000012E = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Transport/ELM.h";
+			sourceTree = "<group>";
+		};
+		00000000000000000000012F = {
+			isa = PBXBuildFile;
+			fileRef = 00000000000000000000012D;
+		};
+		000000000000000000000191 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.c.c";
+			path = "Transport/Signals.c";
+			sourceTree = "<group>";
+		};
+		000000000000000000000192 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "sourcecode.c.h";
+			path = "Transport/Signals.h";
+			sourceTree = "<group>";
+		};
+		000000000000000000000193 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000191;
+		};
+		000000000000000000000130 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.xml";
+			path = "Resources/PrivacyInfo.xcprivacy";
+			sourceTree = "<group>";
+		};
+		000000000000000000000131 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000130;
+		};
+		000000000000000000000140 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = pl;
+			path = "Resources/pl.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000141 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = en;
+			path = "Resources/en.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000142 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = de;
+			path = "Resources/de.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000143 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = fr;
+			path = "Resources/fr.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000144 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = es;
+			path = "Resources/es.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000145 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = it;
+			path = "Resources/it.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000146 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = pt;
+			path = "Resources/pt.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000147 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = nl;
+			path = "Resources/nl.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000148 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = cs;
+			path = "Resources/cs.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000149 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = uk;
+			path = "Resources/uk.lproj/Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000136 = {
+			isa = PBXVariantGroup;
+			children = (000000000000000000000140, 000000000000000000000141, 000000000000000000000142, 000000000000000000000143, 000000000000000000000144, 000000000000000000000145, 000000000000000000000146, 000000000000000000000147, 000000000000000000000148, 000000000000000000000149, );
+			name = "Localizable.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000138 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000136;
+		};
+		000000000000000000000154 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = pl;
+			path = "Resources/pl.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000155 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = en;
+			path = "Resources/en.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000156 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = de;
+			path = "Resources/de.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000157 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = fr;
+			path = "Resources/fr.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000158 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = es;
+			path = "Resources/es.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000159 = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = it;
+			path = "Resources/it.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		00000000000000000000015A = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = pt;
+			path = "Resources/pt.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		00000000000000000000015B = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = nl;
+			path = "Resources/nl.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		00000000000000000000015C = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = cs;
+			path = "Resources/cs.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		00000000000000000000015D = {
+			isa = PBXFileReference;
+			lastKnownFileType = "text.plist.strings";
+			name = uk;
+			path = "Resources/uk.lproj/InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000137 = {
+			isa = PBXVariantGroup;
+			children = (000000000000000000000154, 000000000000000000000155, 000000000000000000000156, 000000000000000000000157, 000000000000000000000158, 000000000000000000000159, 00000000000000000000015A, 00000000000000000000015B, 00000000000000000000015C, 00000000000000000000015D, );
+			name = "InfoPlist.strings";
+			sourceTree = "<group>";
+		};
+		000000000000000000000139 = {
+			isa = PBXBuildFile;
+			fileRef = 000000000000000000000137;
+		};
+		000000000000000000000008 = {
+			isa = PBXFileReference;
+			explicitFileType = "wrapper.application";
+			includeInIndex = 0;
+			path = "DPFInsight.app";
+			sourceTree = "BUILT_PRODUCTS_DIR";
+		};
+		000000000000000000000007 = {
+			isa = PBXGroup;
+			children = (000000000000000000000008, );
+			name = Products;
+			sourceTree = "<group>";
+		};
+		000000000000000000000006 = {
+			isa = PBXGroup;
+			children = (000000000000000000000065, 000000000000000000000066, 000000000000000000000067, 000000000000000000000068, 000000000000000000000069, 00000000000000000000006A, 00000000000000000000006B, 00000000000000000000006C, 00000000000000000000006D, 00000000000000000000006E, 00000000000000000000006F, 000000000000000000000070, 00000000000000000000012D, 00000000000000000000012E, 000000000000000000000191, 000000000000000000000192, 000000000000000000000130, 000000000000000000000136, 000000000000000000000137, 000000000000000000000007, );
+			sourceTree = "<group>";
+		};
+		00000000000000000000000A = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (0000000000000000000000C9, 0000000000000000000000CA, 0000000000000000000000CB, 0000000000000000000000CC, 0000000000000000000000CD, 0000000000000000000000CE, 0000000000000000000000CF, 0000000000000000000000D0, 0000000000000000000000D1, 0000000000000000000000D2, 0000000000000000000000D3, 0000000000000000000000D4, 00000000000000000000012F, 000000000000000000000193, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000000B = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000000C = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (000000000000000000000131, 000000000000000000000138, 000000000000000000000139, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000014 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+			};
+		};
+		000000000000000000000259 = {
+			isa = XCBuildConfiguration;
+			name = TestIPA;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				ONLY_ACTIVE_ARCH = NO;
+			};
+		};
+		000000000000000000000015 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				SDKROOT = iphoneos;
+				IPHONEOS_DEPLOYMENT_TARGET = "17.0";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_TESTABILITY = NO;
+				ONLY_ACTIVE_ARCH = NO;
+			};
+		};
+		000000000000000000000004 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (000000000000000000000014, 000000000000000000000015, 000000000000000000000259, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000016 = {
+			isa = XCBuildConfiguration;
+			name = Debug;
+			buildSettings = {
+				PRODUCT_NAME = DPFInsight;
+				PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview";
+				CURRENT_PROJECT_VERSION = 4;
+				MARKETING_VERSION = "0.4";
+				SWIFT_OBJC_BRIDGING_HEADER = "Transport/ELM.h";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "DPF Insight";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				SWIFT_VERSION = "5.0";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+		};
+		00000000000000000000025A = {
+			isa = XCBuildConfiguration;
+			name = TestIPA;
+			buildSettings = {
+				PRODUCT_NAME = DPFInsight;
+				PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview";
+				CURRENT_PROJECT_VERSION = 4;
+				MARKETING_VERSION = "0.4";
+				SWIFT_OBJC_BRIDGING_HEADER = "Transport/ELM.h";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";
+				CODE_SIGNING_ALLOWED = NO;
+                CODE_SIGNING_REQUIRED = NO;
+                ARCHS = arm64;
+                ONLY_ACTIVE_ARCH = NO;
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) TEST_IPA";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "DPF Insight";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				SWIFT_VERSION = "5.0";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				SUPPORTED_PLATFORMS = "iphoneos";
+				SUPPORTS_MACCATALYST = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+		};
+		000000000000000000000017 = {
+			isa = XCBuildConfiguration;
+			name = Release;
+			buildSettings = {
+				PRODUCT_NAME = DPFInsight;
+				PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.mobile";
+				CURRENT_PROJECT_VERSION = 4;
+				MARKETING_VERSION = "0.4";
+				SWIFT_OBJC_BRIDGING_HEADER = "Transport/ELM.h";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "DPF Insight";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				SWIFT_VERSION = "5.0";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			};
+		};
+		000000000000000000000005 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (000000000000000000000016, 000000000000000000000017, 00000000000000000000025A, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		000000000000000000000002 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000000000005;
+			buildPhases = (00000000000000000000000A, 00000000000000000000000B, 00000000000000000000000C, );
+			buildRules = ();
+			dependencies = ();
+			name = DPFInsight;
+			productName = DPFInsight;
+			productReference = 000000000000000000000008;
+			productType = "com.apple.product-type.application";
+		};
+		000000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 000000000000000000000004;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = pl;
+			hasScannedForEncodings = 0;
+			knownRegions = (pl, en, de, fr, es, it, pt, nl, cs, uk, Base, );
+			mainGroup = 000000000000000000000006;
+			productRefGroup = 000000000000000000000007;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (000000000000000000000002, );
+		};
+	};
+	rootObject = 000000000000000000000001;
+}
