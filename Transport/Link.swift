@@ -1,7 +1,7 @@
 import Foundation
 import Combine
 
-// Adapter settings and fixed read-only services 01 and 22.
+// Adapter settings and fixed read-only services 01, 02, 03, 07, 0A and 22.
 // No arbitrary user input or ECU commands can be enqueued.
 enum ELMCommand: String {
     case defaults = "ATD", functional = "ATSH7DF"
@@ -10,6 +10,22 @@ enum ELMCommand: String {
     case headersOff = "ATH0", formatOn = "ATCAF1", flowOn = "ATCFC1"
     case tx11 = "ATSH7E0", rx11 = "ATCRA7E8"
     case priority = "ATCP18", tx29 = "ATSHDA10F1", rx29 = "ATCRA18DAF110"
+    case milKm = "0121", clearKm = "0131", warmups = "0130", milTime = "014D", clearTime = "014E"
+    case mil = "0101", stored = "03", pendingCodes = "07", permanent = "0A"
+    case freezeCode = "020200", freezeLoad = "020400", freezeTemp = "020500", freezeRPM = "020C00", freezeSpeed = "020D00"
+    case oilMeasured = "221632", oilPulse = "22179E", oilSimple = "221102"
+    case rawPost1 = "22081A", rawPost2 = "22080C", rawPost3 = "22081B"
+    case powerLoad = "0104"
+    case mapAir = "010B"
+    case airTemp = "010F"
+    case airFlow = "0110"
+    case runTime = "011F"
+    case rail = "0123"
+    case tank = "012F"
+    case baro = "0133"
+    case ambient = "0146"
+    case pedal = "0149"
+    case rate = "015E"
     case supported = "0100", fuel = "0151", speed = "010D", rpm = "010C"
     case oil = "015C", coolant = "0105", volts = "0142"
     case regen = "018B", delta = "017A", temps = "017C"
@@ -96,6 +112,10 @@ final class AdapterLink: ObservableObject, AdapterTransport {
     private var cooling = false
     private var firstActivation = true
     private var stoppedByUser = false
+    var keepBLE: Bool {
+        guard case .bluetooth? = active?.id else { return false }
+        return UserDefaults.standard.bool(forKey:"backgroundBLE") && live.phase == .running
+    }
     func pauseReadings() {
         stoppedByUser = true
         stopDiagnostics()
@@ -272,6 +292,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
         poll = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
             guard !Task.isCancelled, self?.state == .ready else { return }
+            if self?.live.running == true { self?.heartbeat(); return }
             self?.request(.identify) { [weak self] answer in
                 if answer != nil { self?.heartbeat() }
             }
@@ -288,7 +309,8 @@ final class AdapterLink: ObservableObject, AdapterTransport {
         current = job
         frame = ElmFrame()
         record(state, job.command.rawValue)
-        arm(job.command == .supported ? 15 : 5)
+        let longer = job.command == .supported || FaultScan.services.contains(job.command)
+        arm(longer ? 15 : 5)
         channel.write(Data((job.command.rawValue + "\r").utf8))
     }
     private func reset() {

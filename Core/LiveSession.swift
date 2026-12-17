@@ -53,7 +53,91 @@ struct Sample {
     let command: ELMCommand
 }
 
+struct FaultScan: Codable {
+    var date = Date()
+    var lamp: Bool?
+    var count: Int?
+    var groups = [String:[String]]()
+    var counters: [String:Int]?
+    var previousStored: [String]?
+    var added: [String]? {
+        guard let old = previousStored, let now = groups["03"] else { return nil }
+        return Set(now).subtracting(old).sorted()
+    }
+    var absent: [String]? {
+        guard let old = previousStored, let now = groups["03"] else { return nil }
+        return Set(old).subtracting(now).sorted()
+    }
+    var freeze = [String:String]()
+    static let services: [ELMCommand] = [.stored, .pendingCodes, .permanent]
+    static func label(_ word: UInt16) -> String {
+        ["P","C","B","U"][Int(word >> 14)] + String(format:"%04X", Int(word & 0x3fff))
+    }
+    mutating func read(_ cmd: ELMCommand, reply: String) -> Bool {
+        guard let id = UInt32(cmd.rawValue, radix:16) else { return false }
+        var words = [UInt16](repeating:0, count:31)
+        let n = dpf_codes(id, reply, &words, 31)
+        guard n >= 0 else { return false }
+        groups[cmd.rawValue] = words.prefix(Int(n)).map(Self.label)
+        return true
+    }
+    var summary: String {
+        var lines = ["MIL " + (lamp.map { $0 ? "ON" : "OFF" } ?? "—") + " · DTC " + (count.map { String($0) } ?? "—")]
+        for service in Self.services {
+            let code = service.rawValue
+            lines.append(code + " " + (groups[code].map { $0.isEmpty ? "0" : $0.joined(separator:", ") } ?? "—"))
+        }
+        for key in (counters ?? [:]).keys.sorted() { lines.append(key + " " + String(counters?[key] ?? 0)) }
+        for key in freeze.keys.sorted() { lines.append("Freeze 0 · " + key + " " + (freeze[key] ?? "")) }
+        return lines.joined(separator:"\n")
+    }
+}
+
+struct Capture {
+    var started = Date()
+    var first = [ELMCommand:String]()
+    var recent = [String]()
+    var times = [ELMCommand:Int]()
+    var rawValues = [ELMCommand:Double]()
+    mutating func add(_ cmd: ELMCommand, _ reply: String, ms: Int) {
+        times[cmd] = max(ms, times[cmd] ?? 0)
+        // Never capture identity queries, adapter text or commands outside the read list.
+        let key = cmd.rawValue
+        guard !key.hasPrefix("AT"), !key.hasPrefix("22F"),
+              let id = UInt32(key, radix:16), reply.count <= 180,
+              reply.allSatisfy({ $0.isHexDigit || $0 == " " || $0 == ":" }) else { return }
+        let negative = reply.replacingOccurrences(of:" ",with:"")
+        let service = key.prefix(2)
+        let nrc = negative.count == 6 && negative.hasPrefix("7F" + service)
+        guard nrc || dpf_data_length(id,reply) > 0 else { return }
+        let line = String(Int(Date().timeIntervalSince(started)*1000)) + "|" + key + "|" + reply
+        if first[cmd] == nil { first[cmd] = line }
+        recent.append(line)
+        if recent.count > 180 { recent.removeFirst() }
+    }
+    var text: String {
+        let saved = Set(recent)
+        let initial = first.values.filter { !saved.contains($0) }.sorted {
+            (Int($0.prefix(while: { $0 != "|" })) ?? 0) < (Int($1.prefix(while: { $0 != "|" })) ?? 0)
+        }
+        return (["DPF-REPLAY-1 ms|request|response"] + initial + recent).joined(separator:"\n")
+    }
+}
+
 struct LiveSession {
+    var capture = Capture()
+    var scan: FaultScan?
+    var scanning = false
+    var rescan = false
+    var extendedDone = false
+    var conflict = false
+    var detailedReport: String {
+        report + "\n" + (scan?.summary ?? "") + "\n" + capture.text
+    }
+    static let oils: [ELMCommand] = [.oil,.oilEngine,.oilMeasured,.oilPulse,.oilSimple,.oilAlt,.oilVAG]
+    static let extras: [ELMCommand] = [.rawPost1,.rawPost2,.rawPost3,.rawDelta]
+
+    static let extended: [ELMCommand] = [.powerLoad, .mapAir, .airTemp, .airFlow, .runTime, .rail, .tank, .baro, .ambient, .pedal, .rate]
     enum Phase { case idle, probing, running, failed }
     var phase = Phase.idle
     var bus = Bus.automatic
@@ -101,6 +185,7 @@ struct LiveSession {
             if let error = lastFailure[cmd] { line += " lastError=" + error }
         }
         if let fields = supportedFields[cmd] { line += String(format: " fields=%02X", fields) }
+        if let ms = capture.times[cmd] { line += " maxMs=" + String(ms) }
         return line
     }
     var running: Bool { phase == .probing || phase == .running }
@@ -124,7 +209,7 @@ struct LiveSession {
     var report: String {
         // Only fixed identifiers and outcome categories. Never include vehicle or network identifiers.
         let attempts = previousAttempts + [attempt]
-        return "DPF Insight 0.7.2\n" + attempts.joined(separator: "\n---\n")
+        return "DPF Insight 0.8.0\n" + attempts.joined(separator: "\n---\n")
     }
     func display(_ metric: Metric) -> String {
         if metric == .ecu && !part.isEmpty { return [part,software].filter { !$0.isEmpty }.joined(separator:" · ") }
@@ -143,6 +228,17 @@ struct LiveSession {
         let x = value.first
         func put(_ key: Metric, _ number: Double) { samples[key] = Sample(value: number, command: cmd) }
         switch cmd {
+        case .powerLoad: put(.powerLoad,x)
+        case .mapAir: put(.mapAir,x)
+        case .airTemp: put(.airTemp,x)
+        case .airFlow: put(.airFlow,x)
+        case .runTime: put(.runTime,x)
+        case .rail: put(.rail,x)
+        case .tank: put(.tank,x)
+        case .baro: put(.baro,x)
+        case .ambient: put(.ambient,x)
+        case .pedal: put(.pedal,x)
+        case .rate: put(.rate,x)
         case .calcA,.calcB: put(.calculated,x)
         case .measuredA,.measuredB: put(.measured,x)
         case .distanceA,.distanceB: put(.distance,x)
@@ -154,7 +250,7 @@ struct LiveSession {
         case .speed: put(.speed,x)
         case .rpm: put(.rpm,x)
         case .volts: put(.voltage,x)
-        case .oil,.oilVAG,.oilEngine,.oilAlt: put(.oil,x)
+        case .oil,.oilVAG,.oilEngine,.oilAlt,.oilMeasured,.oilPulse,.oilSimple: put(.oil,x)
         case .egr:
             if value.mask & 2 != 0 { put(.egrA,x) }
             if value.mask & 16 != 0 { put(.egrB,value.second) }
@@ -186,6 +282,9 @@ struct LiveSession {
 
 extension AdapterLink {
     func stopDiagnostics() {
+        #if os(iOS)
+        DriveActivity.shared.stop()
+        #endif
         archiveSession()
         diagnosticTask?.cancel()
         diagnosticTask = nil
@@ -194,6 +293,7 @@ extension AdapterLink {
     func startDiagnostics(bus: Bus, layout: Layout) {
         guard state == .ready, !live.running else { return }
         stopDiagnostics()
+        journal.begin()
         enableReadings()
         live.phase = .probing
         diagnosticTask = Task { [weak self] in
@@ -208,11 +308,13 @@ extension AdapterLink {
     }
     private func ask(_ cmd: ELMCommand) async throws -> String {
         try Task.checkCancellation()
+        let start = Date()
         let response: String? = await withCheckedContinuation { cont in
             request(cmd) { cont.resume(returning: $0) }
         }
         try Task.checkCancellation()
         guard let response, state == .ready else { throw CancellationError() }
+        live.capture.add(cmd,response,ms: Int(Date().timeIntervalSince(start)*1000))
         return response
     }
     private func failureLabel(_ code: UInt32, _ reply: String) -> String {
@@ -221,7 +323,8 @@ extension AdapterLink {
         while bytes.count > 6 && code > 0xFFFF && bytes.hasPrefix("7F2278") {
             bytes.removeFirst(6)
         }
-        let prefix = code > 0xFFFF ? "7F22" : "7F01"
+        let service = code > 65535 ? code >> 16 : (code > 255 ? code >> 8 : code)
+        let prefix = String(format: "7F%02X",service)
         if bytes.count == 6, bytes.hasPrefix(prefix), let nrc = UInt8(bytes.suffix(2), radix: 16) {
             return String(format: "NRC %02X", Int(nrc))
         }
@@ -241,7 +344,7 @@ extension AdapterLink {
             else { kind = "OTHER" }
             return "FORMAT " + kind + " n=" + String(bytes.count)
         }
-        if code == 0x22179C && length == 2 { return "OUT OF RANGE" }
+        if [0x22179C,0x221632,0x22179E,0x22202F].contains(code) && length == 2 { return "OUT OF RANGE" }
         if (code == 0x018B || code == 0x0169 || code == 0x017A) && length == 7 ||
            code == 0x017C && length == 9 { return "NO FIELD" }
         return "FORMAT " + String(length) + " B"
@@ -258,6 +361,9 @@ extension AdapterLink {
         let reply = try await ask(cmd)
         guard let number = UInt32(cmd.rawValue, radix: 16) else { throw CancellationError() }
         let reading = dpf_decode(number,reply)
+        if LiveSession.oils.contains(cmd) || LiveSession.extras.contains(cmd) {
+            live.capture.rawValues[cmd] = reading.valid == 1 ? reading.first : nil
+        }
         live.recordResult(cmd, reading.valid == 1 ? "OK" : failureLabel(number, reply))
         return reading
     }
@@ -312,6 +418,45 @@ extension AdapterLink {
         return try await query(cmd)
     }
 
+    private func scanEngine() async throws {
+        live.scanning = true
+        defer { if !Task.isCancelled { live.scanning = false } }
+        var scan = FaultScan()
+        if let prior = live.scan?.groups["03"] {
+            scan.previousStored = prior
+        } else if !journal.vehicle.isEmpty {
+            scan.previousStored = journal.ledger.reports.compactMap { $0.scan?.groups["03"] }.first
+        }
+        let lamp = try await query(.mil)
+        if lamp.valid == 1 { scan.lamp = lamp.first == 1; scan.count = Int(lamp.second) }
+        if [.can11,.can29,.broadcast].contains(live.bus) {
+            for cmd in FaultScan.services {
+                let reply = try await ask(cmd)
+                let ok = scan.read(cmd, reply: reply)
+                live.recordResult(cmd, ok ? "OK" : failureLabel(UInt32(cmd.rawValue,radix:16) ?? 0,reply))
+            }
+            let frame = try await query(.freezeCode)
+            if frame.valid == 1 && frame.first > 0 {
+                scan.freeze["DTC"] = FaultScan.label(UInt16(frame.first))
+                let fields: [(ELMCommand,String,String)] = [(.freezeTemp,"ECT","°C"),(.freezeRPM,"RPM","rpm"),(.freezeSpeed,"VSS","km/h"),(.freezeLoad,"LOAD","%")]
+                for (cmd,name,unit) in fields {
+                    let v = try await query(cmd)
+                    if v.valid == 1 { scan.freeze[name] = String(Int(v.first.rounded())) + " " + unit }
+                }
+            }
+        }
+        var counters = [String:Int]()
+        for cmd in [ELMCommand.milKm,.milTime,.warmups,.clearKm,.clearTime] {
+            let item = try await query(cmd)
+            if item.valid == 1 { counters[cmd.rawValue] = Int(item.first) }
+        }
+        scan.counters = counters
+        scan.date = Date()
+        live.scan = scan
+        live.rescan = false
+        let snapshot = live
+        journal.save(snapshot, at: Date())
+    }
     private func probe(_ selection: Bus, _ requested: Layout, retry: Bool = true) async throws {
         let buses = selection.candidates(requested, retry: retry)
         var detected = false
@@ -373,8 +518,19 @@ extension AdapterLink {
             accepted += channels
         }
         guard !accepted.isEmpty else { live.phase = .failed; return }
+        if !journal.accepts(live.part) {
+            live.conflict = true
+            live.phase = .failed
+            live.samples.removeAll()
+            return
+        }
         live.phase = .running
         observeCycle()
+        if live.number(.speed) == 0 { try await scanEngine() }
+        var extensionQueue = LiveSession.extended
+        if live.profile != .standard {
+            extensionQueue += (LiveSession.oils + LiveSession.extras).filter { live.results[$0] == nil }
+        }
         let fast: Set<ELMCommand> = [.regen,.delta,.temps,.inlet,.outlet,.rpm,.speed,.calcA,.calcB]
         // Two additional passes interleaved with normal OBD polling, then stop probing.
         var recoveryCycles = tryVAG && live.profile == .standard ? [2, 6] : []
@@ -382,21 +538,44 @@ extension AdapterLink {
         var ticks = 0
         var slowIndex = 0
         var checkMissing = [ELMCommand]()
-        var checkedExtras = false
+        var checkedExtras = !tryVAG
         var misses = 0
         while !Task.isCancelled {
             try await Task.sleep(for: .seconds(1))
 
             ticks += 1
+            if live.rescan || (live.scan == nil && live.number(.speed) == 0) {
+                if live.number(.speed) == 0 { try await scanEngine() }
+                else { live.rescan = false }
+            }
+            // Limit auxiliary queries so DPF polling keeps running during the survey.
+            for _ in 0..<min(3, extensionQueue.count) {
+                let cmd = extensionQueue.removeFirst()
+                let result = try await query(cmd)
+                if result.valid == 1 {
+                    if LiveSession.oils.contains(cmd) && live.samples[.oil] != nil { continue }
+                    if [.rawPost1,.rawPost2,.rawPost3].contains(cmd) { continue }
+                    if !accepted.contains(cmd) { accepted.append(cmd) }
+                    live.apply(cmd,result)
+                }
+            }
+            if extensionQueue.isEmpty && !live.extendedDone && recoveryCycles.isEmpty && checkedExtras && checkMissing.isEmpty {
+                live.extendedDone = true
+                let snapshot = live
+                journal.save(snapshot, at: Date())
+            }
             if recoveryCycles.first == ticks {
                 recoveryCycles.removeFirst()
                 let channels = try await detectVAG(requested, hasTemps: accepted.contains(.temps))
                 if !channels.isEmpty {
                     recoveryCycles.removeAll()
+                    extensionQueue += (LiveSession.oils + LiveSession.extras).filter { live.results[$0] == nil }
+                    live.extendedDone = false
                     accepted += channels
                 }
             }
             live.retryingProfile = !recoveryCycles.isEmpty
+            if recoveryCycles.isEmpty && live.profile == .standard { checkedExtras = true }
             if live.profile != .standard && !checkedExtras {
                 checkedExtras = true
                 checkMissing = live.profile.extra.filter {
@@ -413,9 +592,8 @@ extension AdapterLink {
             // One more check for each missing auxiliary reading, spread over time.
             if ticks.isMultiple(of: 2), !checkMissing.isEmpty {
                 let cmd = checkMissing.removeFirst()
-                if [ELMCommand.oilVAG,.oilEngine,.oilAlt,.oil].contains(cmd) && live.samples[.oil] != nil { continue }
                 let result = try await query(cmd)
-                if result.valid == 1 {
+                if result.valid == 1 && !(LiveSession.oils.contains(cmd) && live.samples[.oil] != nil) {
                     accepted.append(cmd)
                     live.apply(cmd, result)
                 }
@@ -423,7 +601,7 @@ extension AdapterLink {
             // Avoid long pauses in RPM and temperature updates as more channels appear.
             var batch = accepted.filter { fast.contains($0) }
             let slow = accepted.filter { !fast.contains($0) }
-            for _ in 0..<min(3, slow.count) {
+            for _ in 0..<min(5, slow.count) {
                 batch.append(slow[slowIndex % slow.count])
                 slowIndex = (slowIndex + 1) % slow.count
             }
@@ -436,6 +614,9 @@ extension AdapterLink {
             if received { observeCycle() }
             misses = received ? 0 : misses + 1
             if misses >= 4 {
+                #if os(iOS)
+                DriveActivity.shared.stop()
+                #endif
                 live.samples.removeAll(); live.status = .unknown; live.trigger = nil; live.meanKm = nil; live.meanMinutes = nil
                 live.likely = false
                 live.observableMinutes = nil

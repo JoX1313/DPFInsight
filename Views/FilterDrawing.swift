@@ -57,6 +57,9 @@ struct FilterDrawing: View {
                         }
                         cell.closeSubpath()
                         let lit = fill > 0 && y >= boundary
+                        if fill < 0 && !burning {
+                            mesh.fill(cell,with:.color(.white.opacity((row+col).isMultiple(of:3) ? 0.095 : 0.035)))
+                        }
                         let pulse = burning && !reduceMotion ? sin(Double(col + row + phase)) * 0.18 : 0
                         if lit { mesh.fill(cell, with: .color(hot.opacity(0.45 + pulse))) }
                         mesh.stroke(cell, with: .color(lit ? hot : .white.opacity(0.23)), lineWidth: 0.95)

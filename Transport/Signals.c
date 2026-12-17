@@ -56,6 +56,15 @@ static int payload(uint32_t req,const char *s,uint8_t *b) {
         for(int i=len+1;i<count;i++)if(b[i]!=b[len])return -1;
         count=len;
     }
+    if(req==3 || req==7 || req==10) {
+        if(count<2 || b[0]!=req+64 || count!=2+2*b[1])return -1;
+        return count;
+    }
+    if ((req>>16)==2) {
+        if(count<=3 || b[0]!=0x42 || b[1]!=((req>>8)&255) || b[2]!=0 || (req&255))return -1;
+        memmove(b,b+3,(size_t)(count-3));
+        return count-3;
+    }
     int uds=(req>>16)==0x22;
     int head=uds?3:2;
     if(!uds && (req>>8)!=1) return -1;
@@ -75,8 +84,7 @@ int dpf_identity(uint32_t req,const char *s,char *out,int capacity){
     uint8_t bytes[64];
     int n=payload(req,s,bytes);
     if(n<=0 || n>=capacity || n>20) return 0;
-    while(n && bytes[n-1]==0xff) n--;
-    while(n && (bytes[n-1]==0 || bytes[n-1]==' ')) n--;
+    while(n && (bytes[n-1]==0xff || bytes[n-1]==0 || bytes[n-1]==' ')) n--;
     int j=0;
     for(int i=0;i<n;i++){
         if(bytes[i]==' ' && req!=0x22F197) continue;
@@ -88,6 +96,17 @@ int dpf_identity(uint32_t req,const char *s,char *out,int capacity){
     return j;
 }
 static unsigned u16(const uint8_t *b){return 256u*b[0]+b[1];}
+int dpf_codes(uint32_t req, const char *s, uint16_t *codes, int capacity) {
+    if(!codes || (req!=3 && req!=7 && req!=10))return -1;
+    uint8_t bytes[64];
+    if(payload(req,s,bytes)<2 || bytes[1]>capacity)return -1;
+    for(int i=0;i<bytes[1];i++) {
+        unsigned code=u16(bytes+2+i*2);
+        if(!code)return -1;
+        codes[i]=(uint16_t)code;
+    }
+    return bytes[1];
+}
 static int s16(const uint8_t *b){int x=(int)u16(b);return x>=32768?x-65536:x;}
 DPFResult dpf_decode(uint32_t req,const char *s){
     uint8_t b[64]={0};
@@ -96,6 +115,29 @@ DPFResult dpf_decode(uint32_t req,const char *s){
     if(n<1) return r;
     r.mask=1;
     switch(req){
+        case 0x0121: case 0x0131: case 0x014D: case 0x014E:
+            if(n!=2)return r;
+            r.first=u16(b);break;
+        case 0x0130: if(n!=1)return r;r.first=b[0];break;
+        case 0x0101: if(n!=4)return r;r.first=b[0]>>7;r.second=b[0]&127;break;
+        case 0x020200: if(n!=2)return r;r.first=u16(b);break;
+        case 0x020C00: if(n!=2)return r;r.first=u16(b)/4.0;break;
+        case 0x020500: case 0x010F: case 0x0146: case 0x221102:
+            if(n!=1)return r;
+            r.first=b[0]-40;break;
+        case 0x020D00: case 0x010B: case 0x0133: if(n!=1)return r;r.first=b[0];break;
+        case 0x020400: case 0x0104: case 0x012F: case 0x0149:
+            if(n!=1)return r;
+            r.first=b[0]*100.0/255;break;
+        case 0x0110: if(n!=2)return r;r.first=u16(b)/100.0;break;
+        case 0x011F: if(n!=2)return r;r.first=u16(b);break;
+        case 0x0123: if(n!=2)return r;r.first=u16(b)/10.0;break;
+        case 0x015E: if(n!=2)return r;r.first=u16(b)/20.0;break;
+        case 0x22081A: case 0x22080C: case 0x22081B:
+            if(n!=2 || u16(b)==65535)return r;
+            r.first=u16(b)/10.0;break;
+
+
         case 0x0100: if(n!=4) return r; r.first=1;break;
         case 0x0151: case 0x010D: if(n!=1)return r;r.first=b[0];break;
         case 0x0105: case 0x015C: if(n!=1)return r;r.first=b[0]-40;break;
@@ -160,7 +202,7 @@ DPFResult dpf_decode(uint32_t req,const char *s){
         case 0x2220A1:
             if(n!=1 || b[0]==255)return r;
             r.first=b[0]-40;break;
-        case 0x22202F: case 0x22179C:
+        case 0x221632: case 0x22179E: case 0x22202F: case 0x22179C:
             if(n!=2 || u16(b)<2231 || u16(b)>4931)return r;
             r.first=u16(b)/10.0-273.1;break;
         case 0x221AC3:

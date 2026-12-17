@@ -80,3 +80,48 @@ precondition(shortDrive.ledger.points.count == initialCount + 2)
 precondition(shortDrive.ledger.points.last?.soot == 13.63)
 precondition(shortDrive.ledger.cycles.count == restored.ledger.cycles.count)
 print("Short session and connection attempts OK")
+
+var cars = Journal()
+cars.vehicle = ""
+cars.begin()
+var testLive = LiveSession()
+testLive.recordResult(.calcB,"OK")
+testLive.apply(.calcB,dpf_decode(0x222609,"6226090555"))
+_ = cars.observe(testLive, now: start)
+cars.finish(testLive)
+let arteonID = cars.ledger.reports.first!.id
+cars.begin()
+testLive = LiveSession()
+testLive.recordResult(.calcA,"OK")
+testLive.apply(.calcA,dpf_decode(0x22114F,"62114F06E3"))
+_ = cars.observe(testLive, now:start.addingTimeInterval(90))
+cars.finish(testLive)
+precondition(cars.visible.points.map { $0.soot } == [17.63])
+precondition(cars.ledger.session(arteonID).points.map { $0.soot } == [13.65])
+cars.vehicle = UUID().uuidString
+precondition(cars.accepts("A") && !cars.accepts("B") && !cars.accepts(""))
+var sampleScan = FaultScan()
+precondition(sampleScan.read(.stored,reply:"43022463C100"))
+precondition(sampleScan.groups["03"] == ["P2463","U0100"])
+precondition(!sampleScan.read(.pendingCodes,reply:"NO DATA") && sampleScan.groups["07"] == nil)
+precondition(sampleScan.read(.permanent,reply:"4A00") && sampleScan.groups["0A"] == [])
+testLive.capture.add(.part,"62F187313233",ms:3)
+testLive.capture.add(.oilVAG,"62179C0AAB",ms:25)
+testLive.capture.add(.engineType,"62F1975252",ms:5)
+testLive.capture.add(.oil,"VIN:PRIVATE",ms:7)
+precondition(!testLive.detailedReport.contains("62F1") && !testLive.detailedReport.contains("PRIVATE"))
+precondition(!testLive.report.contains("62179C") && testLive.detailedReport.contains("62179C0AAB"))
+print("Session isolation, DTC and privacy OK")
+sampleScan.previousStored = ["U0100","P0401"]
+precondition(sampleScan.added == ["P2463"] && sampleScan.absent == ["P0401"])
+var trend = Ledger()
+let route = UUID()
+for i in 0...20 {
+    let point = ReadingPoint(date:start.addingTimeInterval(Double(i)*30),session:route,
+        additional:["distance":Double(i)],duringRegen:false,soot:10+Double(i)*0.05)
+    trend.points.append(point)
+}
+precondition(trend.sootRate == 5)
+trend.points[15].duringRegen = true
+precondition(trend.sootRate == nil)
+print("DTC changes and trend isolation OK")

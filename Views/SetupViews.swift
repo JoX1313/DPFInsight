@@ -41,6 +41,9 @@ struct GarageView: View {
                 if vehicles.isEmpty {
                     ContentUnavailableView("Pusty garaż", systemImage: "car.2", description: Text("Dodaj samochód, żeby zapisać jego profil na tym iPhonie."))
                 }
+                if !current.isEmpty {
+                    Button(diagnosticText("Rozpocznij bez przypisania do auta","Start without a vehicle")) { current = "" }
+                }
                 ForEach(vehicles) { v in
                     Button { current = v.id.uuidString } label: {
                         HStack {
@@ -113,6 +116,9 @@ struct VehicleForm: View {
 }
 
 struct SettingsView: View {
+    @AppStorage("driveActivity") private var activity = false
+    @AppStorage("backgroundBLE") private var background = false
+    @AppStorage("activityFailed") private var failed = false
     @AppStorage("speech") private var speech = false
     @EnvironmentObject var link: AdapterLink
     @AppStorage("appearance") private var appearance = 0
@@ -125,6 +131,17 @@ struct SettingsView: View {
                     Button("Adapter OBD2", systemImage: "antenna.radiowaves.left.and.right") { panel = .adapter }
                     Toggle("Tryb demonstracyjny", isOn: Binding(get: { model.demo }, set: { link.disconnect(); model.setDemo($0) }))
                         .tint(Color.accentInk)
+                }
+                Section("Dynamic Island · CarPlay") {
+                    Toggle(diagnosticText("Aktywność na żywo","Live Activity"),isOn:$activity)
+                        .onChange(of:activity) { _, enabled in
+                            if enabled { DriveActivity.shared.update(link.live) } else { DriveActivity.shared.stop() }
+                        }
+                    Toggle(diagnosticText("Odczyt Bluetooth LE w tle","Background Bluetooth LE"),isOn:$background)
+                    if activity && (failed || !DriveActivity.shared.available) {
+                        Text(diagnosticText("Aktywność niedostępna. Sprawdź iOS, uprawnienia i instalację rozszerzenia.","Activity unavailable. Check iOS, permissions and extension installation.")).foregroundStyle(.orange)
+                    }
+                    Text(diagnosticText("Włącz przed jazdą. iOS 18+ na iPhonie, iOS 26+ na pulpicie CarPlay. Wi-Fi działa na pierwszym planie. iOS może wstrzymać aktualizacje w tle. Kreska oznacza brak świeżych danych.","Enable before driving. iOS 18+ on iPhone, iOS 26+ on CarPlay Dashboard. Wi-Fi is foreground only. Background updates may pause. A dash indicates missing or stale data.")).font(.footnote)
                 }
                 Section("DPF") {
                     NavigationLink("Próg sadzy") { ReferenceView() }
@@ -145,7 +162,7 @@ struct SettingsView: View {
                     }
                     Button("Karty monitora", systemImage: "rectangle.grid.2x2") { panel = .customize }
                 }
-                Section("DPF Insight · 0.7.2") {
+                Section("DPF Insight · 0.8.0") {
                     Text("Dane pozostają na urządzeniu. Dziennik w pamięci obejmuje 40 ostatnich zdarzeń.")
                 }
             }.navigationTitle("Ustawienia")

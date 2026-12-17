@@ -38,6 +38,7 @@ enum Reading: Sendable {
 }
 
 enum Metric: String, CaseIterable, Identifiable, Sendable {
+    case powerLoad, mapAir, airTemp, airFlow, runTime, rail, tank, baro, ambient, pedal, rate
     case load, calculated, measured, ash, distance, elapsed, duration
     case egrA, egrB, pulse1, pulse2, pulse3, rawDelta, engineType
     case ashLimit, sinceFuel, interrupted
@@ -46,6 +47,17 @@ enum Metric: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var info: (title: LocalizedStringResource, unit: String, detail: LocalizedStringResource, icon: String) {
         switch self {
+        case .powerLoad: return ("Obciążenie silnika", "%", "Jak dużą część dostępnego obciążenia wykorzystuje silnik w tej chwili.", "gauge.with.dots.needle.50percent")
+        case .mapAir: return ("Ciśnienie bezwzględne w kolektorze", "kPa", "Ciśnienie w dolocie uwzględniające ciśnienie atmosferyczne.", "gauge.with.dots.needle.50percent")
+        case .airTemp: return ("Temperatura powietrza dolotowego", "°C", "Temperatura powietrza dostarczanego do silnika.", "gauge.with.dots.needle.50percent")
+        case .airFlow: return ("Masowy przepływ powietrza", "g/s", "Masa powietrza przepływającego przez przepływomierz w ciągu sekundy.", "gauge.with.dots.needle.50percent")
+        case .runTime: return ("Czas pracy od rozruchu", "s", "Licznik od ostatniego uruchomienia silnika.", "gauge.with.dots.needle.50percent")
+        case .rail: return ("Ciśnienie paliwa w szynie", "bar", "Ciśnienie paliwa doprowadzanego do wtryskiwaczy. Zmienia się wraz z obciążeniem.", "gauge.with.dots.needle.50percent")
+        case .tank: return ("Poziom paliwa", "%", "Szacowany udział paliwa pozostałego w zbiorniku.", "gauge.with.dots.needle.50percent")
+        case .baro: return ("Ciśnienie atmosferyczne", "kPa", "Ciśnienie otaczającego powietrza. Punkt odniesienia dla doładowania.", "gauge.with.dots.needle.50percent")
+        case .ambient: return ("Temperatura otoczenia", "°C", "Temperatura na zewnątrz według sterownika silnika.", "gauge.with.dots.needle.50percent")
+        case .pedal: return ("Położenie pedału przyspieszenia D", "%", "Sygnał czujnika pedału gazu. Zakres zależy od kalibracji.", "gauge.with.dots.needle.50percent")
+        case .rate: return ("Chwilowe zużycie paliwa", "L/h", "Ile litrów silnik zużyłby przez godzinę przy bieżącym obciążeniu.", "gauge.with.dots.needle.50percent")
         case .engineType: return ("Typ silnika / ECU", "", "Nazwa systemu przekazana przez sterownik.", "cpu")
         case .rawDelta: return ("Ciśnienie · 14F5", "RAW", "Wartość surowa. Skala niepotwierdzona.", "gauge.with.dots.needle.50percent")
         case .egrA: return ("EGR A", "%", "Pozycja lub wysterowanie EGR według ECU.", "arrow.triangle.2.circlepath")
@@ -85,8 +97,8 @@ enum Metric: String, CaseIterable, Identifiable, Sendable {
     var digits: Int {
         switch self {
         case .pulse1, .pulse2, .pulse3: return 3
-        case .calculated, .measured, .post1, .post2, .post3: return 2
-        case .voltage, .ash, .ashLimit, .sinceFuel, .duration: return 1
+        case .airFlow, .rate, .calculated, .measured, .post1, .post2, .post3: return 2
+        case .rail, .voltage, .ash, .ashLimit, .sinceFuel, .duration: return 1
         default: return 0
         }
     }

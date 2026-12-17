@@ -1,6 +1,6 @@
 Aktualizacja przez Codemagic — zacznij od UPDATE.txt. Poniżej osobny wariant dla GitHub Actions.
 
-DPF INSIGHT 0.4  |  WINDOWS 11 → GITHUB → IPHONE
+DPF INSIGHT 0.8.0  |  WINDOWS 11 → GITHUB → IPHONE
 ==================================================
 
 ZIP zawiera projekt iOS. Plik DPFInsight.ipa powstanie dopiero po udanej
@@ -23,11 +23,11 @@ Nie umieszczaj loginów, haseł, certyfikatów ani kodów SMS w repozytorium.
   i kliknij Clone. Wybierz Repository → Show in Explorer.
 • Skopiuj do otwartego katalogu CAŁĄ ZAWARTOŚĆ rozpakowanego folderu
   DPFInsight (Ctrl+A, Ctrl+C, Ctrl+V). Nie kopiuj samego folderu ani ZIP-a.
-  Nie usuwaj katalogu .git. Obok README muszą leżeć App, Core, Views,
+  Nie usuwaj katalogu .git. Obok README muszą leżeć App, Island, Core, Views,
   Transport, Tests, Resources, Scripts, DPFInsight.xcodeproj i .github.
   W razie potrzeby w Eksploratorze włącz Widok → Pokaż → Ukryte elementy.
 • W GitHub Desktop sprawdź, czy Changes zawiera .github/workflows/iphone.yml.
-  W Summary wpisz „DPF Insight v4”, kliknij Commit to main, potem Push origin.
+  W Summary wpisz „DPF Insight 0.8.0”, kliknij Commit to main, potem Push origin.
   Ten krok przesyła kod na Twoje prywatne konto. Nie uruchamia kompilacji.
 
 2. Sprawdź limit, zbuduj i pobierz IPA

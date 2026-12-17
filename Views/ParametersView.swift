@@ -48,6 +48,7 @@ struct ParametersView: View {
                 }
                 if !model.demo && link.live.phase == .running {
                     Toggle("Pokaż niedostępne", isOn: $showMissing)
+                    if showMissing { Text(diagnosticText("Dotknij parametru bez wartości, aby sprawdzić przyczynę.","Tap any missing value to see why.")).font(.caption).foregroundStyle(.secondary) }
                 }
                 ForEach(matches) { item in
                     Button { selected = item } label: {
@@ -101,12 +102,21 @@ struct MetricDetail: View {
                 MetricValue(metric: metric).font(.largeTitle.bold())
                 Divider()
                 Text(metric.info.detail).foregroundStyle(.secondary)
+                if !model.demo, let why = link.live.reason(metric) {
+                    VStack(alignment:.leading,spacing:8) {
+                        Label(diagnosticText("Dlaczego nie ma wartości?","Why is this missing?"),systemImage:"info.circle").font(.headline)
+                        Text(why).font(.subheadline).textSelection(.enabled)
+                    }.padding().background(.quaternary,in:RoundedRectangle(cornerRadius:16))
+                }
+                if !model.demo && metric == .oil && link.live.number(.oil) == 0 {
+                    Text(diagnosticText("Odczyt wynosi 0°C. Sam wynik nie rozstrzyga, czy to temperatura oleju, czy wartość zastępcza. Porównaj źródła w diagnostyce.","A zero reading alone cannot distinguish actual temperature from a placeholder. Compare sources in diagnostics.")).font(.footnote)
+                }
 
                 if !model.demo && link.live.available(metric), let stamp = link.live.updated {
                     Text(stamp, style: .time).font(.caption.monospacedDigit())
                 }
-                if [Metric.calculated,.ash,.inlet,.distance,.duration].contains(metric) {
-                    TrendChart(book: model.demo ? Ledger.demo : link.journal.ledger, since: Date().addingTimeInterval(-2592000), metric: metric)
+                if chartMetrics.contains(metric) {
+                    TrendChart(book: model.demo ? Ledger.demo : link.journal.visible, since: Date().addingTimeInterval(-2592000), metric: metric)
                 }
                 if metric == .load || metric == .duration { Text("guide.estimate").font(.footnote) }
             }.padding(24)
@@ -139,5 +149,40 @@ struct CustomizeView: View {
                 Text("Zostaw co najmniej jedną kartę. Kolejność wyboru określa układ.")
             }
         }.navigationTitle("Karty monitora")
+    }
+}
+extension LiveSession {
+    func reason(_ metric: Metric) -> String? {
+        guard !available(metric) else { return nil }
+        if conflict { return diagnosticText("Sprawdź pojazd wybrany w garażu. Zmienił się sterownik.","Check garage selection. ECU changed.") }
+        if phase == .idle { return diagnosticText("Połącz adapter i rozpocznij odczyt.","Connect an adapter and start reading.") }
+        if metric == .duration { return diagnosticText("Czas pojawi się podczas obserwowanej regeneracji.","Duration appears during an observed regeneration.") }
+        if metric == .load { return diagnosticText("Potrzebna masa sadzy oraz próg w garażu lub pięć zgodnych, pełnych cykli aktywnych tego auta.","Requires soot mass and a garage threshold or five consistent complete active cycles.") }
+        if metric == .engine { return diagnosticText("Ten profil nie potwierdził kodu silnika. Dane z garażu są oznaczone oddzielnie.","Engine code not verified. Garage data is labelled separately.") }
+        if [.post1,.post2,.post3,.highEGR,.lowEGR].contains(metric) {
+            return diagnosticText("Aplikacja nie ma zweryfikowanego przelicznika lub przypisania dla tego kanału. Czasy dotrysku i kanały EGR A/B są osobnymi pomiarami.","No verified mapping or conversion. Pulse duration and EGR A/B are separate readings.")
+        }
+        let keys: [Metric:[ELMCommand]] = [
+            .calculated:[.calcA,.calcB],.measured:[.measuredA,.measuredB],.distance:[.distanceA,.distanceB],
+            .elapsed:[.timeA,.timeB],.ash:[.ashA,.ashB],.ashLimit:[.ashLimit],.interrupted:[.interrupted],.sinceFuel:[.sinceFuel],
+            .oil:Self.oils,.pressure:[.delta],.inlet:[.temps,.inlet],.outlet:[.temps,.outlet],.surface:[.surface],
+            .pulse1:[.pulse1],.pulse2:[.pulse2],.pulse3:[.pulse3],.rawDelta:[.rawDelta],.egrA:[.egr],.egrB:[.egr],
+            .engineType:[.engineType],.ecu:[.part,.hardware],.speed:[.speed],.voltage:[.volts],.coolant:[.coolant],.rpm:[.rpm]]
+        let list = keys[metric] ?? Self.extended.filter { String(describing:$0) == metric.rawValue }
+        let details = list.compactMap { cmd -> String? in
+            guard let result = results[cmd] else { return nil }
+            let message: String
+            if result == "NRC 31" { message = diagnosticText("Sterownik odrzucił zapytanie w tej sesji.","ECU rejected this request in this session.") }
+            else if result.hasPrefix("NRC") { message = diagnosticText("Sterownik zwrócił odpowiedź odmowną.","Negative ECU response.") }
+            else if result == "OUT OF RANGE" { message = diagnosticText("Wynik poza zakresem przelicznika. Sprawdzamy skalę odczytu.","Outside decoder range. Conversion needs verification.") }
+            else if result == "NO FIELD" || result == "OK" { message = diagnosticText("Odpowiedź nie zawiera użytecznej wartości tego pola.","Response has no usable value for this field.") }
+            else if result.hasPrefix("FORMAT") { message = diagnosticText("Aplikacja nie rozpoznała formatu odpowiedzi.","App could not decode the response format.") }
+            else { message = diagnosticText("Brak danych. Możliwy brak obsługi lub przerwa w komunikacji.","No data. Possible unsupported request or communication issue.") }
+            return cmd.rawValue + " · " + result + "\n" + message
+        }
+        if details.isEmpty {
+            return phase == .probing || (!extendedDone && running) ? diagnosticText("Test kanałów jeszcze trwa.","Channel test in progress.") : diagnosticText("Aplikacja nie sprawdziła tego kanału w wybranym profilu.","This channel was not queried in the selected profile.")
+        }
+        return details.joined(separator:"\n\n")
     }
 }

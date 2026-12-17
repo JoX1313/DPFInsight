@@ -3,6 +3,7 @@ import AVFoundation
 
 struct Cycle: Codable, Identifiable {
     var id = UUID()
+    var session: UUID?
     var start: Date
     var end: Date
     var kind: String
@@ -21,6 +22,9 @@ struct Cycle: Codable, Identifiable {
 struct ReadingPoint: Codable, Identifiable {
     var id = UUID()
     var date: Date
+    var session: UUID?
+    var additional: [String:Double]?
+    var duringRegen: Bool?
     var soot: Double?
     var ash: Double?
     var temperature: Double?
@@ -30,9 +34,20 @@ struct ReportEntry: Codable, Identifiable {
     var id = UUID()
     var date: Date
     var text: String
+    var detail: String?
+    var scan: FaultScan?
+    var profile: String?
 }
 
 struct Ledger: Codable {
+    var knownPart: String?
+    func session(_ id: UUID?) -> Ledger {
+        var result = self
+        result.points = points.filter { $0.session == id }
+        result.cycles = cycles.filter { $0.session == id }
+        result.referenceGrams = nil
+        return result
+    }
     var referenceGrams: Double?
     var points = [ReadingPoint]()
     var cycles = [Cycle]()
@@ -46,6 +61,27 @@ struct Ledger: Codable {
         guard values.count >= 5, let low = values.first, let high = values.last,
               high <= low * 1.4 else { return nil }
         return values[values.count/2]
+    }
+    // Only compare within the latest uninterrupted drive. Skip mixed sessions,
+    // regenerations, stale gaps and very short distances.
+    var sootRate: Double? {
+        guard let end = points.last, let id = end.session, let g = end.soot,
+              let km = end.additional?["distance"], km >= 10 else { return nil }
+        var previous = end
+        var distance = km
+        var result: Double?
+        for point in points.dropLast().reversed() {
+            guard point.session == id, (0...75).contains(previous.date.timeIntervalSince(point.date)),
+                  let start = point.soot, let before = point.additional?["distance"],
+                  before <= distance, start <= g, previous.soot.map({ $0 >= start - 0.1 }) == true,
+                  point.duringRegen == false, previous.duringRegen == false else { break }
+            let delta = km - before
+            if delta >= 10 { result = (g-start)*100/delta }
+            if delta >= 50 { break }
+            previous = point
+            distance = before
+        }
+        return result
     }
     var intervals: [Double] {
         cycles.filter {
@@ -101,6 +137,19 @@ struct Journal {
     private var stoppedAt: Date?
     private var missingAt: Date?
     private var reportID = UUID()
+    private var lastSession: UUID?
+    var visible: Ledger {
+        guard vehicle.isEmpty else { return ledger }
+        guard let id = lastSession ?? ledger.reports.first?.id else { return Ledger() }
+        return ledger.session(id)
+    }
+    mutating func accepts(_ part: String) -> Bool {
+        if vehicle.isEmpty { return true }
+        if let known = ledger.knownPart { return known == part }
+        if !part.isEmpty { ledger.knownPart = part }
+        return true
+    }
+    mutating func begin() { lastSession = reportID }
     static func removeArchive(for id: UUID) throws {
         let path = URL.applicationSupportDirectory.appendingPathComponent("DPF-" + id.uuidString + ".json")
         if FileManager.default.fileExists(atPath: path.path) { try FileManager.default.removeItem(at: path) }
@@ -124,7 +173,8 @@ struct Journal {
     }
     mutating func save(_ live: LiveSession, at now: Date) {
         if !live.results.isEmpty {
-            let item = ReportEntry(id: reportID, date: now, text: live.report)
+            let item = ReportEntry(id: reportID, date: now, text: live.report,
+                detail: live.detailedReport, scan: live.scan, profile: live.profile.rawValue)
             if ledger.reports.first?.id == reportID { ledger.reports[0] = item }
             else { ledger.reports.insert(item, at: 0) }
         }
@@ -163,6 +213,7 @@ struct Journal {
         seenLowerTemperature = false
     }
     mutating func observe(_ live: LiveSession, now: Date) -> String? {
+        lastSession = reportID
         let temp = live.number(.inlet)
         let soot = live.number(.calculated)
         let km = live.number(.distance)
@@ -170,7 +221,7 @@ struct Journal {
         let dt = now.timeIntervalSince(last ?? now)
         let gap = dt > 30 || dt < 0
         if gap { hotStart = nil; coolStart = nil; previousStatus = .unknown }
-        if gap { seenLowerTemperature = false }
+        if gap { seenLowerTemperature = false; stoppedAt = nil; missingAt = nil }
         if let temp, temp < 400 { seenLowerTemperature = true }
         if let temp, temp >= 500, let soot {
             if hotStart == nil { hotStart = now; initialHotSoot = soot }
@@ -195,7 +246,7 @@ struct Journal {
         var message: String?
         let kind = ecu == 1 ? live.status.rawValue : "Prawdopodobna regeneracja"
         if current == nil && (action == 1 || action == 2) {
-            current = Cycle(start: now, end: now, kind: kind, initial: soot, interval: km,
+            current = Cycle(session: reportID, start: now, end: now, kind: kind, initial: soot, interval: km,
                 interruptions: count, observedStart: previousStatus == .off && ecu == 1)
             if action == 2, seenLowerTemperature, let start = hotStart {
                 current?.start = start
@@ -230,7 +281,8 @@ struct Journal {
         }
         if soot != nil || temp != nil || live.number(.ash) != nil {
             let first = latestPoint == nil
-            let point = ReadingPoint(date: now, soot: soot, ash: live.number(.ash), temperature: temp)
+            let other = Dictionary(uniqueKeysWithValues: live.samples.map { ($0.key.rawValue, $0.value.value) })
+            let point = ReadingPoint(date: now, session: reportID, additional: other, duringRegen: live.status != .off || current != nil, soot: soot, ash: live.number(.ash), temperature: temp)
             latestPoint = point
             let interval = now.timeIntervalSince(ledger.points.last?.date ?? .distantPast)
             if first || gap || interval >= 30 || message != nil {
@@ -265,7 +317,7 @@ extension AdapterLink {
         speaker.speak(utterance)
     }
     func archiveSession() {
-        guard !live.archived, !live.results.isEmpty || journal.current != nil else { return }
+        guard !live.conflict, !live.archived, !live.results.isEmpty || journal.current != nil else { return }
         let snapshot = live
         journal.finish(snapshot)
         live.archived = true
@@ -277,8 +329,11 @@ extension AdapterLink {
         live.updated = now
         live.likely = journal.current != nil && live.status == .unknown
         live.observableMinutes = live.burning ? journal.current?.minutes : nil
-        if let mass = live.number(.calculated), let threshold = journal.ledger.threshold, mass >= 0 {
+        if let mass = live.number(.calculated), !journal.vehicle.isEmpty, let threshold = journal.ledger.threshold, mass >= 0 {
             live.estimatedLoad = mass * 100 / threshold
         } else { live.estimatedLoad = nil }
+        #if os(iOS)
+        if UserDefaults.standard.bool(forKey:"driveActivity") { DriveActivity.shared.update(live) }
+        #endif
     }
 }

@@ -74,6 +74,7 @@ struct RootView: View {
                 .presentationDragIndicator(.visible)
         }
         .environmentObject(model).environmentObject(link)
+        .onAppear { if !link.live.running { DriveActivity.shared.stop() } }
         .onChange(of: garageID) { _, _ in
             let resume = link.live.running
             link.stopDiagnostics()
@@ -81,11 +82,57 @@ struct RootView: View {
             if resume { link.startDiagnostics(bus: .automatic, layout: .automatic) }
         }
         .onChange(of: activity, initial: true) { _, phase in
-            if phase == .background { link.suspend() }
+            if phase == .background {
+                if !link.keepBLE { link.suspend() }
+            }
             else if phase == .active && introduced && !model.demo { link.resume() }
         }
         .task(id: model.demo && activity == .active) {
             if activity == .active && model.demo { await model.run() }
         }
+    }
+}
+
+import ActivityKit
+
+@MainActor
+final class DriveActivity {
+    static let shared = DriveActivity()
+    private var current: Activity<DPFAttributes>?
+    private var last: Date?
+    private var previous = ""
+    var available: Bool {
+        if #available(iOS 18.0, *) { return ActivityAuthorizationInfo().areActivitiesEnabled }
+        return false
+    }
+    func update(_ live: LiveSession) {
+        guard available, UserDefaults.standard.bool(forKey:"driveActivity"), live.phase == .running,
+              let stamp = live.updated else { stop(); return }
+        guard live.dpfCount > 0 else { stop(); return }
+        if let item = current, item.activityState == .dismissed || item.activityState == .ended { return }
+        if stamp.timeIntervalSince(last ?? .distantPast) < 12 && previous == live.statusTitle { return }
+        func formatted(_ key: Metric, _ unit: String) -> String {
+            guard let number = live.number(key) else { return "—" }
+            return number.formatted(.number.precision(.fractionLength(key == .calculated ? 1 : 0))) + unit
+        }
+        let state = DPFAttributes.ContentState(title: NSLocalizedString(live.statusTitle, comment:""),
+            soot: formatted(.calculated," g"),heat:formatted(.inlet,"°C"),distance:formatted(.distance," km"),
+            burning:live.burning,time:stamp)
+        let content = ActivityContent(state:state,staleDate:stamp.addingTimeInterval(35))
+        if let item = current { Task { await item.update(content) } }
+        else if UIApplication.shared.applicationState == .active {
+            do {
+                current = try Activity.request(attributes:DPFAttributes(),content:content,pushType:nil)
+                UserDefaults.standard.set(false,forKey:"activityFailed")
+            } catch { UserDefaults.standard.set(true,forKey:"activityFailed") }
+        }
+        last = stamp
+        previous = live.statusTitle
+    }
+    func stop() {
+        let old = Activity<DPFAttributes>.activities
+        current = nil
+        last = nil
+        for item in old { Task { await item.end(nil,dismissalPolicy:.immediate) } }
     }
 }

@@ -1,4 +1,30 @@
-# DPF Insight 0.7.2 BETA
+# DPF Insight 0.8.0 BETA
+
+## 0.8.0 BETA · obowiązujący zakres, build 12
+
+Nowszy opis zastępuje wcześniejsze uwagi historyczne. Instrukcja użytkownika w UPDATE.txt. Zakres SwiftUI iOS 17+, DPFIsland iOS 18+, CarPlay Dashboard iOS 26+ przez mały wariant ActivityConfiguration. Xcode 16+. Rozszerzenie jest zależnością projektu i jest osadzane w PlugIns. Live Activity odświeża się po cyklu, co najmniej 12 s pomiędzy aktualizacjami tego samego statusu. Wyznacza czas przedawnienia 35 s. Wymagane działanie procesu, aktualne odczyty i zgoda systemu. Opcja bluetooth-central nie gwarantuje ciągłej pracy w tle.
+
+### Ustalenia po 0.7.2
+- Niewybrany pojazd kierował wszystkie próbki do jednego wykresu. Nowe punkty i cykle mają UUID sesji. Zapis pozostał zgodny ze starym formatem dzięki polom opcjonalnym. Wspólny kontener sesji nieprzypisanych ma 30 raportów, 6000 punktów, 300 cykli. Historycznych punktów bez kontekstu nie da się rzetelnie przypisać. Wykresy nieprzypisane filtrują po sesji. W garażu pierwsza rozpoznana część ECU wiąże profil lokalnie, brak potwierdzenia lub zmiana blokuje zbieranie do tego profilu. Dwa identyczne sterowniki nadal mogą wymagać ręcznego wyboru pojazdu.
+- Arteon 2609 i Jetta 114F odpowiadały na 018B z różnymi maskami 03 i 53. Stan regeneracji i rodzaj są oddzielone. Wartość średniej z ECU jest wyświetlana osobno. Bez wiarygodnego progu schemat ma neutralne cieniowanie i opis. Przyrost sadzy liczony tylko dla ciągłego fragmentu sesji od 10 km przy statusie off, bez spadku dystansu lub dużego spadku masy.
+- W Arteonie 017A zwracał NO DATA, a 2214F5 wartość bez potwierdzonej skali. Jetta odpowiadała na 017A. Nie podstawiać przelicznika z innego ECU. 22179C poza zakresem w Arteonie i wskazanie 0°C w Jetcie pozostają do niezależnego sprawdzenia. Zachowano poprawne matematycznie zero. Nowe testowe kanały oleju 1632, 179E, 1102 oraz odpowiedzi dotrysku 081A, 080C, 081B. Wartości dotrysków w teście są bez jednostki po podzieleniu przez 10, pełny raport zachowuje bajty. Nie zamieniać tych liczb na mg/skok. Odmowa NRC 31 na 205D, 205F, 20C0 dotyczy konkretnych zapytań. F197 obsługuje mieszaną końcówkę FF/00/spacje. Bez bajtów poprzedniej odpowiedzi FORMAT 13 B nie można potwierdzić przyczyny.
+- Poprawiono opuszczanie cyklu przy ponowieniu oleju, ograniczono dodatkowe zapytania i odpytywanie ATI. Dłuższy limit odpowiedzi na grupy DTC. Kanały rozszerzone 0104, 010B, 010F, 0110, 011F, 0123, 012F, 0133, 0146, 0149, 015E. W sumie 44 pozycje, 21 typów wykresów. Nowe elementy głównie polskie i angielskie, dodatkowe języki używają też angielskiego. Pełne objaśnienia wybranych kodów są po polsku.
+- Skan po odczycie 0 km/h obejmuje 0101, liczniki 0121, 0130, 0131, 014D, 014E. Na CAN dodatkowo 03, 07, 0A i ramka 0 z trybu 02. Dekoder CAN wymaga prawidłowej liczby kodów i zgodności usługi. Limit odpowiedzi 64 bajty, czyli 31 kodów w grupie. Brak wsparcia dla złączonych odpowiedzi wielu ECU. Przy częściowym skanie brak wyniku nie jest zerem. Porównanie dotyczy poprzedniej dostępnej grupy 03 w sesji lub przypisanym pojeździe. Ponowny skan aktualizuje bieżący raport. Statyczny słownik 57 kodów i 24 warianty cylindrów. Rozpoznanie formatu kodu nie oznacza potwierdzenia przyczyny.
+- Dwa warianty eksportu. Pełny test zawiera pierwszy przechwycony wynik każdego kanału i maksymalnie 180 ostatnich zaakceptowanych ramek, w tym pasujące odmowy. Nie obejmuje komend AT ani 22Fxxx. Czasy w ms względem początku próby. To wycinek, bez pełnego zapisu każdej transmisji. Lokalna analiza w Linuksie lub macOS przez python3 Scripts/replay.py raport.txt. Wymagany kompilator C. Narzędzie nie łączy się z samochodem.
+- Dla Audi B7 nie uzyskano nowego raportu. Pozostają próby standardowego OBD. Nie potwierdzono obsługi rozszerzonych bloków VAG w tym egzemplarzu.
+
+### Testy i ograniczenia
+Linux Swift 6.0.3 w trybie 5, bash Scripts/check_linux.sh z atrapami kanału sprzętowego, testy sterowania sesją i historii na syntetycznych ramkach 2609 i 114F. Nie pochodzą z nagrania samochodów, stare raporty nie zawierały bajtów. bash Scripts/check_c.sh z GCC ASan/UBSan, python3 -B Scripts/check_structure.py po instalacji tree-sitter tree-sitter-swift openstep-parser pyyaml. Składnia plików Swift, konfiguracja celów i sztuczny pakiet. Brak pełnego typecheck frameworków Apple, rzeczywistej kompilacji Xcode, podpisu, instalacji, testu CarPlay, pracy BLE w tle i walidacji na aucie. Scripts/build.sh uruchamia testy macOS i kompilację iOS. Wymagane sprawdzenie na iPhonie.
+
+Materiały
+- https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf
+- https://developer.apple.com/documentation/swiftui/widgetconfiguration/supplementalactivityfamilies(_:)
+- https://icanhack.nl/knowledge-base/diagnostics/obd-ii/
+- https://www.dashlogic.com/docs/technical/obdii_pids
+- https://pelican.clutch.engineering/cars/volkswagen/arteon/parameters
+- https://wiki.ross-tech.com/wiki/index.php/18895/P2463/009315
+
+## Archiwum wcześniejszych prac
 
 iPhone iOS 17+, Swift 5 w Xcode 16+, SwiftUI, SwiftData, schemat DPFInsight. Nazwa i pl.dpfinsight.preview są robocze. Zachowano 10 języków. Brak konta deweloperskiego i zespołu podpisującego. Nie publikować jako wersji zweryfikowanej.
 

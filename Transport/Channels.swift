@@ -92,7 +92,7 @@ final class BLEChannel: NSObject, Channel, @preconcurrency CBCentralManagerDeleg
         manager?.connect(peripheral)
     }
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
-        trace("GATT 0.7.2")
+        trace("GATT 0.8.0")
         peripheral.discoverServices(nil)
     }
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {

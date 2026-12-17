@@ -72,12 +72,26 @@ struct MonitorView: View {
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain)
                     if !model.demo && current.isEmpty {
-                        Button("Dodaj pojazd", systemImage: "plus.circle") { panel = .add }
+                        if vehicles.isEmpty { Button("Dodaj pojazd", systemImage: "plus.circle") { panel = .add } }
+                        else {
+                            Menu {
+                                ForEach(vehicles) { vehicle in
+                                    Button(vehicle.brand + " " + vehicle.name) { current = vehicle.id.uuidString }
+                                }
+                                Button("Dodaj pojazd") { panel = .add }
+                            } label: { Label("Wybierz pojazd w garażu",systemImage:"car.2") }
+                        }
                     }
                     if model.demo || link.state == .ready {
-                        if model.demo { FilterPanel() }
+                        if model.demo {
+                            FilterPanel()
+                            NavigationLink { DemoFaultView() } label: {
+                                Label(diagnosticText("Diagnostyka silnika · DEMO","Engine diagnostics · DEMO"),systemImage:"engine.combustion")
+                            }
+                        }
                         else if link.live.running {
                             LiveHero()
+                            if link.live.phase == .running { ScanShortcut() }
                             if link.live.phase == .running && link.live.dpfCount == 0 && !link.live.retryingProfile {
                                 Label("Brak danych DPF", systemImage: "exclamationmark.triangle")
                                 Button("Sprawdź kompatybilność") {
@@ -196,7 +210,7 @@ struct LiveHero: View {
                 ProgressView("Test kompatybilności…").font(.footnote).tint(Color.amber)
             }
             TimelineView(.animation(minimumInterval: 0.125, paused: reduce || live.phase != .running)) { context in
-                FilterDrawing(fill: min(100, live.estimatedLoad ?? 0), burning: live.burning,
+                FilterDrawing(fill: min(100, live.estimatedLoad ?? -1), burning: live.burning,
                               phase: Int(context.date.timeIntervalSinceReferenceDate * 8) % 120)
                     .frame(maxWidth: 410)
             }.frame(maxWidth: .infinity)
@@ -210,22 +224,57 @@ struct LiveHero: View {
                 Spacer()
                 Text("Od regeneracji")
             }.font(.caption).foregroundStyle(.secondary)
+            if let average = live.meanKm, average > 0 {
+                LabeledContent("Średni dystans między regeneracjami · ECU",value:String(average) + " km").font(.footnote)
+            }
             if let mass = live.number(.ash), let limit = live.number(.ashLimit), limit > 0 {
                 Divider()
                 LabeledContent("Masa popiołu", value: String(format: "%.1f / %.1f g   ·   %.0f%%", locale: Locale.current, mass, limit, mass*100/limit))
                     .font(.subheadline.monospacedDigit())
                 ProgressView(value: min(1,mass/limit)).tint(Color.amber)
             }
+            else if let mass = live.number(.ash) {
+                LabeledContent("Masa popiołu",value:mass.formatted(.number.precision(.fractionLength(1))) + " g")
+                Text(diagnosticText("Brak potwierdzonego limitu popiołu","Ash limit unavailable")).font(.caption).foregroundStyle(.secondary)
+            }
             if let load = live.estimatedLoad {
                 LabeledContent("Zapełnienie", value: "≈ " + String(Int(load)) + "%")
             }
+            else if live.number(.calculated) != nil {
+                Text(diagnosticText("Schemat filtra · brak progu do obliczenia procentu sadzy","Filter diagram · soot threshold unavailable")).font(.caption).foregroundStyle(.secondary)
+            }
             if live.burning { LabeledContent("Czas obserwacji", value: live.display(.duration) + " min") }
             else {
-                LabeledContent("Prognoza", value: link.journal.ledger.forecast(live.number(.distance)) ?? NSLocalizedString("Za mało danych", comment: ""))
+                LabeledContent("Prognoza", value: link.journal.visible.forecast(live.number(.distance)) ?? NSLocalizedString("Za mało danych", comment: ""))
                     .font(.footnote).foregroundStyle(.secondary)
             }
         }
         .padding(18).foregroundStyle(.white).environment(\.colorScheme, .dark)
         .background(Color(red: 0.087, green: 0.099, blue: 0.113), in: RoundedRectangle(cornerRadius: 18))
+    }
+}
+
+struct ScanShortcut: View {
+    @EnvironmentObject var link: AdapterLink
+    private var summary: String {
+        if link.live.scanning { return diagnosticText("Skanuję pamięć usterek…","Reading fault memory…") }
+        if !link.live.extendedDone { return diagnosticText("Trwa test parametrów…","Signal test in progress…") }
+        guard let scan = link.live.scan else { return diagnosticText("Skan dostępny na postoju","Scan available at rest") }
+        let count = Set(scan.groups.values.flatMap { $0 }).count
+        let label = scan.groups.count == 3 ? diagnosticText("Odczytano 3 grupy","3 groups read") : diagnosticText("Odczyt częściowy","Partial scan")
+        return label + " · " + (scan.groups.isEmpty ? "DTC —" : "DTC " + String(count))
+    }
+    var body: some View {
+        NavigationLink { EngineInspector() } label: {
+            HStack(spacing:14) {
+                Image(systemName:"engine.combustion").font(.title2).foregroundStyle(Color.accentInk)
+                VStack(alignment:.leading,spacing:4) {
+                    Text(diagnosticText("Diagnostyka silnika","Engine diagnostics")).font(.headline)
+                    Text(summary).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName:"chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+            }.padding().background(Color(uiColor:.secondarySystemGroupedBackground),in:RoundedRectangle(cornerRadius:16))
+        }.buttonStyle(.plain)
     }
 }

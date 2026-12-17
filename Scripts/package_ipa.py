@@ -23,6 +23,14 @@ def package(app, output):
     for key in ("NSBluetoothAlwaysUsageDescription", "NSLocalNetworkUsageDescription"):
         check(info.get(key), "Missing " + key)
     check("iPhoneOS" in info.get("CFBundleSupportedPlatforms", []), "Device target required")
+    check(info.get("NSSupportsLiveActivities") is True, "Missing ActivityKit flag")
+    check("bluetooth-central" in info.get("UIBackgroundModes",[]), "Missing background BLE")
+    widget = app / "PlugIns/DPFIsland.appex"
+    extension = plistlib.loads((widget / "Info.plist").read_bytes())
+    check(extension.get("CFBundleIdentifier") == info["CFBundleIdentifier"] + ".island", "Widget ID")
+    check(extension.get("NSExtension",{}).get("NSExtensionPointIdentifier") == "com.apple.widgetkit-extension", "Widget type")
+    check(extension.get("CFBundleVersion")==info.get("CFBundleVersion"), "Widget version")
+    check(os.access(widget / "DPFIsland", os.X_OK), "Widget executable")
     binary = app / info["CFBundleExecutable"]
     check(os.access(binary, os.X_OK) and binary.stat().st_size > 0, "Executable missing")
     check(not (app / "embedded.mobileprovision").exists(), "Unexpected provisioning profile")

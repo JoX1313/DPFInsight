@@ -1,13 +1,20 @@
 import SwiftUI
 import Charts
 
+let chartMetrics: [Metric] = [.calculated,.measured,.ash,.inlet,.outlet,.surface,.pressure,.oil,.coolant,.rpm,.speed,.voltage,.egrA,.egrB,.powerLoad,.mapAir,.airFlow,.rail,.rate,.distance,.duration]
+
 struct HistoryView: View {
     @EnvironmentObject var model: MonitorModel
     @EnvironmentObject var link: AdapterLink
     @State private var days = 30
     @State private var metric = Metric.calculated
     @State private var confirm = false
-    private var book: Ledger { model.demo ? Ledger.demo : link.journal.ledger }
+    @State private var session: UUID?
+    private var book: Ledger {
+        if model.demo { return Ledger.demo }
+        if link.journal.vehicle.isEmpty, let session { return link.journal.ledger.session(session) }
+        return link.journal.visible
+    }
     var body: some View {
         let data = book
         let date = Date().addingTimeInterval(-Double(days)*86400)
@@ -16,7 +23,14 @@ struct HistoryView: View {
             List {
                 if model.demo { Text("Stałe dane demonstracyjne. Symulacja nie zapisuje historii.") }
                 if !model.demo && link.journal.vehicle.isEmpty {
-                    Label("Wybierz pojazd w garażu", systemImage: "car")
+                    Picker(diagnosticText("Sesja","Session"),selection:$session) {
+                        Text(diagnosticText("Ostatnia sesja","Latest session")).tag(nil as UUID?)
+                        ForEach(data.reports.filter { $0.profile != nil }) { item in
+                            Text((item.profile ?? "") + " · " + item.date.formatted(date:.abbreviated,time:.standard)).tag(Optional(item.id))
+                        }
+                    }
+                    Text(diagnosticText("Każde połączenie ma osobną historię. Wybierz auto w garażu, aby śledzić wiele tras. Starsze nieprzypisane pomiary pominięto.","Connections are isolated. Select a garage vehicle for multi-trip history. Legacy unassigned points are excluded.")).font(.caption)
+
                 }
                 if link.journal.writeFailed { Label("Błąd zapisu", systemImage: "exclamationmark.triangle") }
                 Picker("Historia", selection: $days) {
@@ -24,9 +38,15 @@ struct HistoryView: View {
                     Text("30 d").tag(30)
                     Text("365 d").tag(365)
                 }.pickerStyle(.segmented)
-                if !model.demo, let now = link.journal.current {
+                if !model.demo, session == nil, let now = link.journal.current {
                     NavigationLink { CycleView(event: now, running: true) } label: {
                         Label("Trwa wypalanie", systemImage: "flame.fill")
+                    }
+                }
+                if let rate = data.sootRate {
+                    Section {
+                        LabeledContent(diagnosticText("Przyrost sadzy","Soot accumulation"),value:rate.formatted(.number.precision(.fractionLength(2))) + " g/100 km")
+                        Text(diagnosticText("Ostatni ciągły odcinek tej sesji bez regeneracji, od 10 do około 50 km.","Latest continuous segment without regeneration in this session, 10 to about 50 km.")).font(.caption)
                     }
                 }
                 Section("Historia") {
@@ -39,9 +59,12 @@ struct HistoryView: View {
                 }
                 Section {
                     Picker("Parametry", selection: $metric) {
-                        ForEach([Metric.calculated,.ash,.inlet,.distance,.duration]) { m in
+                        ForEach(chartMetrics) { m in
                             Text(m.info.title).tag(m)
                         }
+                    }
+                    if metric == .distance || metric == .duration {
+                        Text(diagnosticText("Tylko pełne cykle z zaobserwowanym początkiem","Complete cycles with an observed start only")).font(.caption)
                     }
                     TrendChart(book: data, since: date, metric: metric)
                 }
@@ -62,6 +85,9 @@ struct HistoryView: View {
                         NavigationLink { ReportsView() } label: {
                             LabeledContent("Raporty", value: String(data.reports.count))
                         }
+                        if link.journal.vehicle.isEmpty {
+                            Text(diagnosticText("Wyczyszczenie usunie wszystkie sesje bez przypisanego auta.","Clearing removes all unassigned sessions.")).font(.footnote)
+                        }
                         Button("Wyczyść", role: .destructive) { confirm = true }
                             .disabled(link.live.running)
                     }
@@ -70,6 +96,7 @@ struct HistoryView: View {
             .confirmationDialog("Wyczyścić historię i raporty?", isPresented: $confirm, titleVisibility: .visible) {
                 Button("Usuń", role: .destructive) { link.journal.clear() }
             }
+            .onChange(of:link.journal.vehicle) { _,_ in session = nil }
             .navigationTitle("Historia")
         }
     }
@@ -96,7 +123,13 @@ struct TrendChart: View {
         }
         return book.points.compactMap { p -> PlotPoint? in
             guard p.date >= since else { return nil }
-            let value = metric == .calculated ? p.soot : (metric == .ash ? p.ash : p.temperature)
+            let value: Double?
+            switch metric {
+            case .calculated: value = p.soot
+            case .ash: value = p.ash
+            case .inlet: value = p.temperature
+            default: value = p.additional?[metric.rawValue]
+            }
             guard let value else { return nil }
             return PlotPoint(id: p.id, time: p.date, value: value)
         }
@@ -157,11 +190,16 @@ struct ReportsView: View {
                 NavigationLink {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 18) {
+                            if let detail = report.detail { DetailShare(text:detail) }
+                            if let scan = report.scan {
+                                NavigationLink("Check Engine") { List { FaultResults(scan:scan) }.navigationTitle("OBD-II") }
+                            }
                             ShareLink(item: report.text) { Label("Udostępnij test bez danych pojazdu", systemImage: "square.and.arrow.up") }
                             Text(verbatim: report.text).font(.caption.monospaced()).textSelection(.enabled)
                         }.padding()
                     }.navigationTitle("Raporty")
                 } label: {
+                    if let profile = report.profile { Text(profile).font(.caption.monospaced()) }
                     Text(report.date, format: .dateTime.day().month().year().hour().minute().second())
                 }
             }
