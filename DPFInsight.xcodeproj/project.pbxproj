@@ -424,8 +424,8 @@ AAA000000000000000000259 = {isa = PBXFileReference; lastKnownFileType = "sourcec
 			buildSettings = {
 				PRODUCT_NAME = DPFInsight;
 				PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview";
-				CURRENT_PROJECT_VERSION = 10;
-				MARKETING_VERSION = "0.7.1";
+				CURRENT_PROJECT_VERSION = 11;
+				MARKETING_VERSION = "0.7.2";
 				SWIFT_OBJC_BRIDGING_HEADER = "Transport/ELM.h";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";
@@ -449,8 +449,8 @@ AAA000000000000000000259 = {isa = PBXFileReference; lastKnownFileType = "sourcec
 			buildSettings = {
 				PRODUCT_NAME = DPFInsight;
 				PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview";
-				CURRENT_PROJECT_VERSION = 10;
-				MARKETING_VERSION = "0.7.1";
+				CURRENT_PROJECT_VERSION = 11;
+				MARKETING_VERSION = "0.7.2";
 				SWIFT_OBJC_BRIDGING_HEADER = "Transport/ELM.h";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";
@@ -478,8 +478,8 @@ AAA000000000000000000259 = {isa = PBXFileReference; lastKnownFileType = "sourcec
 			buildSettings = {
 				PRODUCT_NAME = DPFInsight;
 				PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.mobile";
-				CURRENT_PROJECT_VERSION = 10;
-				MARKETING_VERSION = "0.7.1";
+				CURRENT_PROJECT_VERSION = 11;
+				MARKETING_VERSION = "0.7.2";
 				SWIFT_OBJC_BRIDGING_HEADER = "Transport/ELM.h";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";

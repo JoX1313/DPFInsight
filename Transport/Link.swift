@@ -4,6 +4,8 @@ import Combine
 // Adapter settings and fixed read-only services 01 and 22.
 // No arbitrary user input or ECU commands can be enqueued.
 enum ELMCommand: String {
+    case defaults = "ATD", functional = "ATSH7DF"
+    case iso = "ATTP3", kwpSlow = "ATTP4", kwpFast = "ATTP5"
     case protocol11 = "ATTP6", protocol29 = "ATTP7"
     case headersOff = "ATH0", formatOn = "ATCAF1", flowOn = "ATCFC1"
     case tx11 = "ATSH7E0", rx11 = "ATCRA7E8"
@@ -218,7 +220,8 @@ final class AdapterLink: ObservableObject, AdapterTransport {
                 return String(cString: payload)
             }
             let unsupportedReply = (state == .ready && frame.result == -2)
-            guard let response = parsed ?? (unsupportedReply ? "—" : nil) else { fail(.invalid); return }
+            let errorLabel = unsupportedReply ? String(cString: elm_error_label(&frame)) : "N/A"
+            guard let response = parsed ?? (unsupportedReply ? "—" + errorLabel : nil) else { fail(.invalid); return }
             deadline?.cancel()
             current = nil
             cooling = true
@@ -285,7 +288,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
         current = job
         frame = ElmFrame()
         record(state, job.command.rawValue)
-        arm(5)
+        arm(job.command == .supported ? 15 : 5)
         channel.write(Data((job.command.rawValue + "\r").utf8))
     }
     private func reset() {

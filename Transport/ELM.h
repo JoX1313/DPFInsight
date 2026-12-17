@@ -7,5 +7,6 @@
 // -1 = malformed/oversize, -2 = adapter error, -3 = multiple replies.
 typedef struct { char bytes[2049]; size_t count; int result; } ElmFrame;
 int elm_feed(ElmFrame *f, const uint8_t *bytes, size_t count);
+const char *elm_error_label(const ElmFrame *f);
 const char *elm_payload(ElmFrame *f, const char *echo);
 #endif

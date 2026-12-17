@@ -91,6 +91,7 @@ struct Journal {
     var vehicle = ""
     var writeFailed = false
     private var last: Date?
+    private var latestPoint: ReadingPoint?
     private var lastSave: Date?
     private var previousStatus = RegenState.unknown
     private var hotStart: Date?
@@ -143,6 +144,10 @@ struct Journal {
         } catch { writeFailed = true }
     }
     mutating func finish(_ live: LiveSession) {
+        if let point = latestPoint, ledger.points.last?.id != point.id {
+            ledger.points.append(point)
+        }
+        latestPoint = nil
         if let item = current { ledger.cycles.insert(item, at: 0) }
         current = nil
         save(live, at: Date())
@@ -223,9 +228,13 @@ struct Journal {
                 hotStart = nil
             }
         }
-        if now.timeIntervalSince(ledger.points.last?.date ?? .distantPast) >= 60 || message != nil {
-            if soot != nil || temp != nil || live.number(.ash) != nil {
-                ledger.points.append(ReadingPoint(date: now, soot: soot, ash: live.number(.ash), temperature: temp))
+        if soot != nil || temp != nil || live.number(.ash) != nil {
+            let first = latestPoint == nil
+            let point = ReadingPoint(date: now, soot: soot, ash: live.number(.ash), temperature: temp)
+            latestPoint = point
+            let interval = now.timeIntervalSince(ledger.points.last?.date ?? .distantPast)
+            if first || gap || interval >= 30 || message != nil {
+                ledger.points.append(point)
             }
         }
         last = now

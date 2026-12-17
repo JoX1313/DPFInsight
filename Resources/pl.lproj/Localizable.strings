@@ -5,7 +5,7 @@
 "Ustawienia" = "Ustawienia";
 "Zamknij" = "Zamknij";
 "Zapełnienie" = "Szacowane zapełnienie sadzą";
-"Szacunkowe obciążenie filtra sadzą. Nie określa zużycia filtra." = "Szacunkowe obciążenie filtra sadzą. Nie określa zużycia filtra.";
+"Szacunkowe obciążenie filtra sadzą. Nie określa zużycia filtra." = "Aplikacja porównuje masę sadzy z progiem wyznaczonym po co najmniej pięciu pełnych regeneracjach aktywnych lub ustawionym ręcznie dla tego auta. Procent popiołu oznacza coś innego.";
 "Sadza obliczona" = "Obliczona masa sadzy";
 "Masa sadzy oszacowana przez model pracy silnika w sterowniku." = "Sterownik oblicza, ile sadzy mogło powstać i ile już się wypaliło. Wynik może różnić się od oszacowania na podstawie ciśnienia.";
 "Sadza zmierzona" = "Zmierzona masa sadzy";
@@ -47,7 +47,7 @@
 "Liczba obrotów wału korbowego w ciągu minuty." = "Liczba obrotów wału korbowego w ciągu minuty.";
 "Prędkość" = "Prędkość";
 "Prędkość pojazdu według sterownika." = "Prędkość pojazdu według sterownika.";
-"Kod silnika" = "Kod silnika";
+"Kod silnika" = "Silnik lub kod silnika";
 "Sterownik ECU" = "Sterownik ECU";
 "Brak połączenia" = "Brak połączenia";
 "Wyszukiwanie…" = "Wyszukiwanie…";
@@ -127,7 +127,7 @@
 "Jasny" = "Jasny";
 "Ciemny" = "Ciemny";
 "Dane pozostają na urządzeniu. Dziennik w pamięci obejmuje 40 ostatnich zdarzeń." = "Dane pozostają na urządzeniu. Dziennik w pamięci obejmuje 40 ostatnich zdarzeń.";
-"Tekstowy identyfikator wariantu silnika. Bez jednostki fizycznej." = "Tekstowy identyfikator wariantu silnika. Bez jednostki fizycznej.";
+"Tekstowy identyfikator wariantu silnika. Bez jednostki fizycznej." = "Opis lub kod silnika wpisany w Garażu. Możesz go uzupełnić ręcznie.";
 "Numer części i wersja oprogramowania sterownika silnika. Bez jednostki fizycznej." = "Numer części i wersja oprogramowania sterownika silnika. Bez jednostki fizycznej.";
 "Brak regeneracji" = "Brak regeneracji";
 "Regeneracja aktywna" = "Regeneracja aktywna";

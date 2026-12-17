@@ -1,4 +1,4 @@
-# DPF Insight 0.7.1 BETA
+# DPF Insight 0.7.2 BETA
 
 iPhone iOS 17+, Swift 5 w Xcode 16+, SwiftUI, SwiftData, schemat DPFInsight. Nazwa i pl.dpfinsight.preview są robocze. Zachowano 10 języków. Brak konta deweloperskiego i zespołu podpisującego. Nie publikować jako wersji zweryfikowanej.
 
@@ -54,3 +54,6 @@ Testy Linux obejmują składnię Swift, strukturę Xcode, zasoby, makietę pakow
 
 ## 0.7.1 BETA
 Raport 0.7.0 zawierał wyłącznie długości. Przykłady 33, 49 i 55 znaków są syntetyczne. Pełny ostatni segment CAF1 może zawierać powtarzalny bajt wypełnienia poza zadeklarowaną długością. Sprawdzamy numerację i nagłówki. W diagnostyce średni dystans i czas między regeneracjami z pól F/G i D/E PID 8B tylko z flagami obsługi. Źródło https://www.dashlogic.com/docs/technical/obdii_pids . Do weryfikacji na aucie. 14F5 pozostaje RAW. 179C poza zakresem pozostaje bez przeliczenia.
+
+## 0.7.2 BETA
+Dodano w Auto po nieudanych próbach dodatkowy adres funkcjonalny CAN 7DF z odpowiedzią 7E8 i podstawowe odczyty OBD po K-line (ATTP5, 4, 3). Bez bloków pomiarowych producenta dla KWP. Testy na A4 B7 są nadal potrzebne. Raport zachowuje wszystkie zakończone próby i kategorie błędów. Bez zmian profili VAG 2609 i 114F. Po NRC 31 i 11 pomijamy powtórkę kanałów opcjonalnych w tej sesji. Historia zapisuje początek, pomiary co około 30 s i ostatnią próbkę przy zamknięciu sesji. 6000 ostatnich punktów na auto.

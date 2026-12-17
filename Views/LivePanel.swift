@@ -16,7 +16,7 @@ struct LivePanel: View {
             if !live.running {
                 Text("Test na postoju · tylko VAG Diesel").font(.headline)
                 Picker("CAN", selection: $bus) {
-                    ForEach(Bus.allCases, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
+                    ForEach(Bus.selections, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
                 }.pickerStyle(.segmented)
                 .onChange(of: bus) { _, value in
                     profile = value == .can29 ? .standard : .automatic
@@ -37,6 +37,7 @@ struct LivePanel: View {
             } else {
                 if live.phase == .probing {
                     ProgressView("Test kompatybilności…")
+                    Text(verbatim: live.bus.rawValue).font(.caption.monospaced())
                 } else {
                     Label(LocalizedStringKey(live.statusTitle),
                           systemImage: live.status == .active ? "flame.fill" : "gauge.with.dots.needle.50percent")

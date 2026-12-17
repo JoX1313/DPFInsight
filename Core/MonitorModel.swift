@@ -63,7 +63,7 @@ final class MonitorModel: ObservableObject {
     init() {
         let stored = UserDefaults.standard.stringArray(forKey: "cards") ?? []
         let metrics = stored.compactMap(Metric.init(rawValue:))
-        cards = metrics.isEmpty ? [.distance, .calculated, .inlet, .pressure] : metrics
+        cards = metrics.isEmpty ? [.inlet, .outlet, .elapsed, .coolant] : metrics
     }
 
     func setDemo(_ active: Bool) {

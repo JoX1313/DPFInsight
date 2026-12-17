@@ -105,12 +105,20 @@ struct TrendChart: View {
         let values = points
         if let low = values.map({$0.value}).min(), let high = values.map({$0.value}).max() {
             VStack(alignment: .leading) {
-                Text(String(format: "%.2f – %.2f ", low, high) + metric.info.unit)
+                let range = low == high ? String(format: "%.2f", locale: Locale.current, low) :
+                    String(format: "%.2f – %.2f", locale: Locale.current, low, high)
+                Text(range + " " + metric.info.unit + "  ·  n = " + String(values.count))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                if values.count == 1, let point = values.first {
+                    Text(point.time, format: .dateTime.day().month().hour().minute().second())
+                        .font(.subheadline.monospacedDigit())
+                } else {
                 Chart(values) { point in
                     PointMark(x: .value("Time", point.time), y: .value("Value", point.value))
                         .foregroundStyle(Color.accentInk).symbolSize(18)
-                }.frame(height: 165)
+                }.chartYScale(domain: (low - max(0.1, (high-low)*0.1))...(high + max(0.1, (high-low)*0.1)))
+                    .frame(height: 165)
+                }
             }
         } else { Text("Brak wpisów").foregroundStyle(.secondary) }
     }
@@ -196,7 +204,7 @@ struct RoadView: View {
                         Text(LocalizedStringKey(model.demo ? (model.frame.burning ? "Trwa wypalanie" : "Jazda bez wypalania") : link.live.statusTitle))
                             .font(.title.bold()).foregroundStyle(Color.amber)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))], spacing: 22) {
-                            ForEach([Metric.calculated,.inlet,.distance,.duration]) { metric in
+                            ForEach([Metric.calculated,.inlet,.distance, (model.demo || link.live.burning) ? .duration : (link.live.available(.outlet) ? .outlet : .rpm)]) { metric in
                                 VStack(spacing: 6) {
                                     MetricValue(metric: metric).font(.system(size: 38, weight: .semibold, design: .rounded))
                                     Text(metric.info.title).font(.subheadline).foregroundStyle(.secondary)

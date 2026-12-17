@@ -2,7 +2,21 @@ import Foundation
 
 enum Bus: String, CaseIterable {
     case automatic = "Auto", can11 = "11-bit", can29 = "29-bit"
+    case broadcast = "CAN 7DF", fast = "KWP FAST", slow = "KWP 5 BAUD", iso = "ISO 9141-2"
+    static let selections: [Bus] = [.automatic, .can11, .can29]
+    func candidates(_ layout: Layout, retry: Bool) -> [Bus] {
+        guard self == .automatic else { return [self] }
+        guard layout.fingerprint.isEmpty else { return [.can11] }
+        if retry && layout == .automatic { return [.can11, .can29] }
+        return [.can11, .broadcast, .can29, .fast, .slow, .iso]
+    }
     var setup: [ELMCommand] {
+        // Restore adapter defaults before K-line to remove CAN addressing and filters.
+        let reset: [ELMCommand] = [.defaults, .echoOff, .linefeedsOff, .headersOff]
+        if self == .fast { return reset + [.kwpFast] }
+        if self == .slow { return reset + [.kwpSlow] }
+        if self == .iso { return reset + [.iso] }
+        if self == .broadcast { return [.protocol11, .headersOff, .formatOn, .flowOn, .functional, .rx11] }
         let common: [ELMCommand] = [.headersOff, .formatOn, .flowOn]
         return self == .can29 ? [.protocol29] + common + [.priority, .tx29, .rx29]
                               : [.protocol11] + common + [.tx11, .rx11]
@@ -95,11 +109,22 @@ struct LiveSession {
                               .pressure, .inlet, .outlet, .surface, .ashLimit, .sinceFuel, .interrupted]
         return keys.filter { samples[$0] != nil }.count
     }
+    var previousAttempts = [String]()
+    private var attempt: String {
+        let lines = results.keys.sorted { $0.rawValue < $1.rawValue }.map { reportLine($0) }
+        return ([bus.rawValue, profile.rawValue, "Requested " + requestedProfile.rawValue] + lines).joined(separator: "\n")
+    }
+    mutating func beginAttempt(_ next: Bus, layout: Layout) {
+        var history = previousAttempts
+        if !results.isEmpty { history.append(attempt) }
+        self = LiveSession(phase: .probing, bus: next)
+        requestedProfile = layout
+        previousAttempts = history
+    }
     var report: String {
         // Only fixed identifiers and outcome categories. Never include vehicle or network identifiers.
-        (["DPF Insight 0.7.1",bus.rawValue,profile.rawValue, "Requested " + requestedProfile.rawValue] +
-            results.keys.sorted { $0.rawValue < $1.rawValue }.map { reportLine($0) })
-            .joined(separator: "\n")
+        let attempts = previousAttempts + [attempt]
+        return "DPF Insight 0.7.2\n" + attempts.joined(separator: "\n---\n")
     }
     func display(_ metric: Metric) -> String {
         if metric == .ecu && !part.isEmpty { return [part,software].filter { !$0.isEmpty }.joined(separator:" · ") }
@@ -191,7 +216,7 @@ extension AdapterLink {
         return response
     }
     private func failureLabel(_ code: UInt32, _ reply: String) -> String {
-        if reply == "—" { return "N/A" }
+        if reply.hasPrefix("—") { return "N/A " + String(reply.dropFirst()) }
         var bytes = reply.filter { !$0.isWhitespace }
         while bytes.count > 6 && code > 0xFFFF && bytes.hasPrefix("7F2278") {
             bytes.removeFirst(6)
@@ -282,21 +307,21 @@ extension AdapterLink {
         let first = try await query(cmd)
         guard first.valid != 1, cmd.rawValue.hasPrefix("22"),
               let reason = live.results[cmd],
-              reason.hasPrefix("FORMAT") || reason == "N/A" || reason == "NRC 78" else { return first }
+              reason.hasPrefix("FORMAT") || reason.hasPrefix("N/A") || reason == "NRC 78" else { return first }
         try await Task.sleep(for: .milliseconds(450))
         return try await query(cmd)
     }
 
     private func probe(_ selection: Bus, _ requested: Layout, retry: Bool = true) async throws {
-        let buses: [Bus] = selection == .automatic ? (requested.fingerprint.isEmpty ? [.can11,.can29] : [.can11]) : [selection]
+        let buses = selection.candidates(requested, retry: retry)
         var detected = false
         for bus in buses {
-            live = LiveSession(phase: .probing, bus: bus)
-            live.requestedProfile = requested
+            live.beginAttempt(bus, layout: requested)
             var configured = true
             for command in bus.setup {
-                let ok = try await ask(command) == "OK"
-                live.results[command] = ok ? "OK" : "ERROR"
+                let answer = try await ask(command)
+                let ok = answer == "OK"
+                live.results[command] = ok ? "OK" : (answer.hasPrefix("—") ? String(answer.dropFirst()) : "ERROR")
                 if !ok { configured = false; break }
             }
             if !configured { continue }
@@ -307,7 +332,13 @@ extension AdapterLink {
             }
             var part = ""
             if bus == .can11 && requested != .standard { part = try await readID(.part) }
-            if support.valid == 1 || !part.isEmpty {
+            // Some ECUs answer live OBD queries despite missing PID support bitmap.
+            var basic = false
+            if support.valid != 1 && part.isEmpty && (bus == .can11 || bus == .broadcast) {
+                let rpm = try await query(.rpm)
+                basic = rpm.valid == 1
+            }
+            if support.valid == 1 || !part.isEmpty || basic {
                 live.part = part
                 if !part.isEmpty {
                     let version = try await readID(.software)
@@ -368,7 +399,10 @@ extension AdapterLink {
             live.retryingProfile = !recoveryCycles.isEmpty
             if live.profile != .standard && !checkedExtras {
                 checkedExtras = true
-                checkMissing = live.profile.extra.filter { live.results[$0] != nil && !accepted.contains($0) }
+                checkMissing = live.profile.extra.filter {
+                    guard let prior = live.results[$0], !accepted.contains($0) else { return false }
+                    return prior != "NRC 31" && prior != "NRC 11"
+                }
                 for optional in [ELMCommand.temps, .oil, .egr, .regen] where !accepted.contains(optional) {
                     if optional == .temps && (live.samples[.inlet] != nil || live.samples[.outlet] != nil) { continue }
                     if optional == .oil && live.samples[.oil] != nil { continue }
