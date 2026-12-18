@@ -39,7 +39,14 @@ struct ReportEntry: Codable, Identifiable {
     var profile: String?
 }
 
+struct Trip: Identifiable {
+    let id: UUID
+    let samples: [ReadingPoint]
+    var start: Date { samples.first?.date ?? .distantPast }
+}
 struct Ledger: Codable {
+    var surveys: [VehicleSurvey]?
+    var clearEvents: [FaultScan]?
     var knownPart: String?
     func session(_ id: UUID?) -> Ledger {
         var result = self
@@ -89,35 +96,69 @@ struct Ledger: Codable {
                 $0.kind != RegenState.passive.rawValue
         }.compactMap { $0.interval }.filter { $0 > 0 }
     }
+    // Trim isolated extremes only with enough observed cycles.
+    var reliableCycles: [Cycle] {
+        complete.filter { $0.kind == RegenState.active.rawValue && $0.minutes > 0 }
+    }
+    var observedKm: [Double] {
+        reliableCycles.compactMap { $0.interval }.filter { $0.isFinite && $0 > 0 }
+    }
     func forecast(_ km: Double?) -> String? {
-        let data = intervals.prefix(10).sorted()
-        guard data.count >= 5, let km, let upper = data.last, km < upper else { return nil }
-        let lower = max(0, data[0] - km)
-        return "≈ " + String(Int(lower)) + "–" + String(Int(ceil(upper-km))) + " km"
+        let data = observedKm.prefix(10).sorted()
+        guard data.count >= 5, let km, km.isFinite, km >= 0 else { return nil }
+        let trim = data.count >= 8 ? 1 : 0
+        let low = data[trim], high = data[data.count-1-trim]
+        guard low > 0, high/low <= 2, km < high, high < 100000 else { return nil }
+        let a = Int(floor(max(0,low-km)/5))*5
+        let b = Int(ceil((high-km)/5))*5
+        return "≈ " + String(a) + (b == a ? "" : "–" + String(b)) + " km"
     }
-    var change: Int? {
-        let six = Array(intervals.prefix(6))
-        guard six.count == 6 else { return nil }
-        let before = six.suffix(3).reduce(0,+)
-        return Int(((six.prefix(3).reduce(0,+)/before - 1)*100).rounded())
+    static func changeOfThree(_ values:[Double]) -> Int? {
+        let six = Array(values.prefix(6))
+        guard six.count == 6, six.allSatisfy({ $0.isFinite && $0 >= 0 }) else { return nil }
+        let previous = six.suffix(3).reduce(0,+)
+        guard previous > 0 else { return nil }
+        let percent = (six.prefix(3).reduce(0,+)/previous - 1)*100
+        return abs(percent) < 10000 ? Int(percent.rounded()) : nil
     }
-    static var demo: Ledger {
+    var change: Int? { Self.changeOfThree(observedKm) }
+    var timeChange: Int? { Self.changeOfThree(reliableCycles.map { $0.minutes }) }
+    var residualChange: Double? {
+        let values = reliableCycles.prefix(6).compactMap { $0.final }.filter { $0 >= 0 }
+        guard values.count == 6 else { return nil }
+        return (values.prefix(3).reduce(0,+) - values.suffix(3).reduce(0,+))/3
+    }
+    func trips(after date:Date) -> [Trip] {
+        let groups = Dictionary(grouping:points.filter { $0.session != nil },by:{ $0.session })
+        return groups.compactMap { key, samples -> Trip? in
+            guard let key, samples.count > 1, let last = samples.last, last.date >= date else { return nil }
+            return Trip(id:key,samples:samples.sorted { $0.date < $1.date })
+        }.sorted { $0.start > $1.start }
+    }
+    static let demo: Ledger = {
         var book = Ledger()
         let now = Date()
         for i in 0..<10 {
             let at = now.addingTimeInterval(-Double(i+1)*172800)
             let km = Double([290,305,330,364,378,331,372,310,343,374][i])
-            book.cycles.append(Cycle(start: at, end: at.addingTimeInterval(840+Double(i)*24),
+            let id = UUID()
+            book.cycles.append(Cycle(session:id,start: at, end: at.addingTimeInterval(840+Double(i)*24),
                 kind: RegenState.active.rawValue, result: "Zakończona", initial: 23+Double(i%3),
                 final: 4, interval: km, peak: 612, travelled: 14, observedStart: true))
-            for j in 0..<10 {
-                book.points.append(ReadingPoint(date: at.addingTimeInterval(Double(j-10)*300),
-                    soot: 5+Double(j)*2, ash: 28.4-Double(i)*0.1, temperature: j==9 ? 612 : 230+Double(j)*11))
+            for j in -8...28 {
+                let t = Double(max(0,j))/28
+                let speed = 60 + 12*sin(Double(j)/3)
+                let sample = ["rpm":speed*23,"speed":speed,"coolant":90,"distance":km]
+                let initial = 23 + Double(i%3)
+                let heat = j < 0 ? 240.0 : 510+102*sin(t*Double.pi)
+                let stamp = at.addingTimeInterval(Double(j)*(840+Double(i)*24)/28)
+                book.points.append(ReadingPoint(date:stamp,session:id,additional:sample,duringRegen:j>=0,
+                    soot:initial-(initial-4)*t,ash:28.4-Double(i)*0.1,temperature:heat))
             }
         }
         book.points.sort { $0.date < $1.date }
         return book
-    }
+    }()
 }
 
 // One atomic, bounded local archive per garage UUID. No ECU identifiers in reports.
@@ -279,10 +320,10 @@ struct Journal {
                 hotStart = nil
             }
         }
-        if soot != nil || temp != nil || live.number(.ash) != nil {
+        if soot != nil || temp != nil || live.number(.ash) != nil || live.number(.rpm) != nil {
             let first = latestPoint == nil
             let other = Dictionary(uniqueKeysWithValues: live.samples.map { ($0.key.rawValue, $0.value.value) })
-            let point = ReadingPoint(date: now, session: reportID, additional: other, duringRegen: live.status != .off || current != nil, soot: soot, ash: live.number(.ash), temperature: temp)
+            let point = ReadingPoint(date: now, session: reportID, additional: other, duringRegen: current != nil ? true : (live.status == .unknown ? nil : live.status != .off), soot: soot, ash: live.number(.ash), temperature: temp)
             latestPoint = point
             let interval = now.timeIntervalSince(ledger.points.last?.date ?? .distantPast)
             if first || gap || interval >= 30 || message != nil {

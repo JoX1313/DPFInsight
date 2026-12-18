@@ -38,9 +38,11 @@ import plistlib,json
 langs=pr['knownRegions'][:-1]
 assert len(langs)==10
 res=ob[target['buildPhases'][2]]['files']
-assert len(res)==3
+assert len(res)==4
 for b in res:
  r=ob[ob[b]['fileRef']]
+ if r.get("lastKnownFileType")=="folder.assetcatalog":
+  assert (pathlib.Path(r["path"])/"AppIcon.appiconset/Icon.png").is_file();continue
  if 'children' not in r:
   plistlib.loads(pathlib.Path(r['path']).read_bytes());continue
  assert [ob[c]['name'] for c in r['children']]==langs
@@ -75,11 +77,11 @@ with tempfile.TemporaryDirectory() as td:
  info={'CFBundleExecutable':'DPFInsight','CFBundlePackageType':'APPL','CFBundleIdentifier':cs[2]['PRODUCT_BUNDLE_IDENTIFIER'],'DTPlatformName':'iphoneos','CFBundleSupportedPlatforms':['iPhoneOS']}
  for k in ['NSLocalNetworkUsageDescription','NSBluetoothAlwaysUsageDescription']:info[k]=cs[2]['INFOPLIST_KEY_'+k]
  info.update(plistlib.loads(Path('App/Info.plist').read_bytes()))
- info['CFBundleVersion']='12'
+ info['CFBundleVersion']='14'
  widgetPath=app/'PlugIns/DPFIsland.appex'
  widgetPath.mkdir(parents=True)
  widgetInfo=plistlib.loads(Path('Island/Info.plist').read_bytes())
- widgetInfo.update(CFBundleVersion='12',CFBundleIdentifier='pl.dpfinsight.preview.island')
+ widgetInfo.update(CFBundleVersion='14',CFBundleIdentifier='pl.dpfinsight.preview.island')
  (widgetPath/'Info.plist').write_bytes(plistlib.dumps(widgetInfo))
  shutil.copy(binary,widgetPath/'DPFIsland')
  (app/'Info.plist').write_bytes(plistlib.dumps(info))
@@ -91,3 +93,13 @@ with tempfile.TemporaryDirectory() as td:
   except ValueError:pass
   else:raise AssertionError(key)
 print('TestIPA, workflow, synthetic layout and rejection tests passed')
+root=Path("App/DPFInsightApp.swift").read_text()
+assert root.count(".tabItem")==4
+assert "DiagnosticsHome(selected:$metric, panel:$panel)" in root
+assert "ParametersView(selected:$selected)" in Path("Views/LivePanel.swift").read_text()
+assert "case .garage:" not in root
+for node in (target,widget):
+ for i in ob[node['buildConfigurationList']]['buildConfigurations']:
+  cfg=ob[i]['buildSettings']
+  assert str(cfg['MARKETING_VERSION'])=='0.10.0' and str(cfg['CURRENT_PROJECT_VERSION'])=='14'
+print('Version 0.10.0 (14), extension and four tabs OK')

@@ -9,12 +9,13 @@ struct LivePanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("ECU · BETA", systemImage: "cpu").font(.caption.bold())
+                Label("ECU", systemImage: "cpu").font(.caption.bold())
                 Spacer()
                 Text(link.voltage).monospacedDigit()
             }
             if !live.running {
                 Text("Test na postoju · tylko VAG Diesel").font(.headline)
+                DisclosureGroup(diagnosticText("Ręczny wybór profilu","Manual profile")) {
                 Picker("CAN", selection: $bus) {
                     ForEach(Bus.selections, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
                 }.pickerStyle(.segmented)
@@ -27,6 +28,7 @@ struct LivePanel: View {
                     Picker("Profil odczytu", selection: $profile) {
                         ForEach(Layout.allCases, id: \.self) { Text(verbatim: $0.rawValue).tag($0) }
                     }.labelsHidden().disabled(bus == .can29)
+                }
                 }
                 if live.phase == .failed {
                     if live.conflict {
@@ -178,6 +180,7 @@ struct FaultResults: View {
             }
             if !demo {
                 ShareLink(item: scan.summary) { Label(diagnosticText("Udostępnij wynik","Share results"), systemImage:"square.and.arrow.up") }
+                PDFExport(text:scan.date.formatted() + "\n" + scan.summary)
             }
         }
         if let added = scan.added, let absent = scan.absent {
@@ -195,13 +198,18 @@ struct FaultResults: View {
                         VStack(alignment:.leading,spacing:6) {
                             Text(verbatim:pair.element).font(.headline.monospaced()).foregroundStyle(Color.accentInk)
                             Text(explainFault(pair.element)).font(.subheadline)
+                            NavigationLink(diagnosticText("Szczegóły i historia","Details and history")) { FaultDetail(code:pair.element,scan:scan,demo:demo) }
                         }.padding(.vertical,4)
                     }
-                } else { Text(diagnosticText("Nie uzyskano prawidłowej listy kodów","No valid code list received")).foregroundStyle(.secondary) }
+                } else {
+                    Text(diagnosticText("Brak wyniku. Sterownik mógł nie obsłużyć zapytania lub odpowiedź była niepełna. Nie wiadomo, czy są tu błędy.","No valid reply. Support or communication may be limited. Fault status unknown.")).foregroundStyle(.secondary)
+                }
             } header: {
-                Text(service.rawValue + " · " + (service == .stored ? diagnosticText("Zapisane","Stored") : service == .pendingCodes ? diagnosticText("Oczekujące","Pending") : diagnosticText("Trwałe","Permanent")))
+                Text((service == .stored ? diagnosticText("Zapisane","Stored") : service == .pendingCodes ? diagnosticText("Oczekujące","Pending") : diagnosticText("Trwałe","Permanent")))
             } footer: {
+                if scan.groups[service.rawValue]?.isEmpty == false {
                 Text(service == .stored ? diagnosticText("Sterownik potwierdził usterkę. Może już nie występować.","Confirmed by the ECU. It may no longer be present.") : service == .pendingCodes ? diagnosticText("Wykryte warunki wymagają dalszej obserwacji.","Conditions detected, awaiting confirmation.") : diagnosticText("Po naprawie sterownik sam sprawdza, czy problem ustąpił.","The ECU verifies the repair through its own tests."))
+                }
             }
         }
         if let counts = scan.counters, !counts.isEmpty {
@@ -229,21 +237,21 @@ struct EngineInspector: View {
     var body: some View {
         List {
             Section {
-                if live.scanning { ProgressView(diagnosticText("Odczyt usterek…","Reading faults…")) }
+                if live.scanning || live.erasing { ProgressView(diagnosticText("Odczyt usterek…","Reading faults…")) }
                 else {
                     Button { link.live.rescan = true } label: {
-                        Label(diagnosticText("Skanuj ponownie","Scan again"),systemImage:"arrow.clockwise")
-                    }.disabled(live.phase != .running || live.rescan || live.number(.speed) != 0)
+                        Label(diagnosticText("Skanuj tylko silnik","Scan engine only"),systemImage:"arrow.clockwise")
+                    }.disabled(live.phase != .running || live.busyTest || live.number(.speed) != 0)
                 }
                 if live.number(.speed) != 0 { Text(diagnosticText("Skan wymaga potwierdzonego postoju (0 km/h).","Scanning requires a stationary reading (0 km/h).")).font(.footnote) }
                 if !live.extendedDone && live.running { ProgressView(diagnosticText("Sprawdzam dostępne parametry…","Checking available signals…")) }
                 if live.extendedDone {
                     Label(diagnosticText("Test kanałów zakończony","Signal test finished"),systemImage:"checkmark.circle")
                 }
-                if !live.results.isEmpty { DetailShare(text:live.detailedReport) }
+
             }
-            if let scan = live.scan { FaultResults(scan:scan) }
-            Section(diagnosticText("Źródła pomiarów · test","Measurement sources · test")) {
+            if let scan = live.scan { FaultResults(scan:scan); ClearPanel() }
+            DisclosureGroup(diagnosticText("Źródła pomiarów","Measurement sources")) {
                 ForEach(LiveSession.oils + LiveSession.extras,id: \.self) { cmd in
                     if let outcome = live.results[cmd] {
                         let unit = LiveSession.oils.contains(cmd) ? " °C" : " RAW"
@@ -282,5 +290,359 @@ struct DemoFaultView: View {
             Text("DEMO · Symulacja").foregroundStyle(Color.accentInk)
             FaultResults(scan:scan,demo:true)
         }.navigationTitle("OBD-II · DEMO")
+    }
+}
+
+struct ModuleDemo: View {
+    private let sample: VehicleSurvey = {
+        var result = VehicleSurvey()
+        result.modules = [
+            ModuleRead(ModuleRoute.all[0],reply:"5902FF24530009"),
+            ModuleRead(ModuleRoute.all[1],reply:"5902FF"),
+            ModuleRead(ModuleRoute.all[2],reply:"—NO DATA")
+        ]
+        result.finished = true
+        return result
+    }()
+    var body: some View {
+        List {
+            Text(diagnosticText("DEMO · Trzy przykładowe adresy. Żaden odczyt nie pochodzi z auta.","DEMO · Three sample addresses. No actual vehicle readings.")).foregroundStyle(Color.accentInk)
+            SurveyRows(item:sample, allowExport:false)
+        }.navigationTitle("VAG · DEMO")
+    }
+}
+
+struct DiagnosticsHome: View {
+    @Binding var selected: Metric?
+    @Binding var panel: Panel?
+    @EnvironmentObject var link: AdapterLink
+    @EnvironmentObject var model: MonitorModel
+    private var live: LiveSession { link.live }
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    NavigationLink { ParametersView(selected:$selected) } label: {
+                        Label("Parametry",systemImage:"waveform.path.ecg")
+                    }
+                    if !model.demo && link.state == .ready {
+                        NavigationLink(diagnosticText("Zgodność z autem","Vehicle compatibility")) { CompatibilityView() }
+                    }
+                }
+                if model.demo {
+                    NavigationLink("OBD-II · DEMO") { DemoFaultView() }
+                    NavigationLink("VAG · DEMO") { ModuleDemo() }
+                } else {
+                    if live.phase == .running {
+                        Section {
+                            NavigationLink { EngineInspector() } label: {
+                                Label(diagnosticText("Silnik i Check Engine","Engine & Check Engine"),systemImage:"engine.combustion")
+                            }
+                            if let scan = live.scan {
+                                Text(diagnosticText("Odczytane grupy","Groups read") + " \(scan.groups.count)/3 · " + diagnosticText("Kody","Codes") + " " + (scan.groups.isEmpty ? "—" : String(Set(scan.groups.values.flatMap { $0 }).count))).font(.subheadline.monospaced())
+                                if scan.groups.count < 3 {
+                                    Label(diagnosticText("Odczyt częściowy","Partial reading"),systemImage:"exclamationmark.triangle").foregroundStyle(.orange)
+                                }
+                            }
+                        } header: { Text("OBD-II") }
+                        Section {
+                            if live.scanning || live.rescan {
+                                ProgressView(diagnosticText("Odczyt silnika…","Reading engine…"))
+                            } else if live.inSurvey || live.wantSurvey {
+                                ProgressView(value:Double(live.survey?.modules.count ?? 0),total:Double(ModuleRoute.all.count))
+                                Button(diagnosticText("Przerwij skan","Stop scan"),role:.cancel) {
+                                    link.live.wantSurvey = false
+                                    link.live.abortSurvey = true
+                                }
+                            } else {
+                                Button {
+                                    link.live.surveyBlocked = false
+                                    link.live.rescan = true
+                                    link.live.wantSurvey = live.bus == .can11
+                                } label: {
+                                    Label(live.bus == .can11 ? diagnosticText("Skanuj silnik i moduły VAG","Scan engine and VAG modules") : diagnosticText("Skanuj silnik","Scan engine"),systemImage:"car.side")
+                                }.disabled(live.busyTest || live.number(.speed) != 0)
+                                if live.bus != .can11 {
+                                    Text(diagnosticText("Skan modułów wymaga CAN 11-bit.","Module scan requires 11-bit CAN."))
+                                }
+                            }
+                            if live.surveyBlocked { Text(diagnosticText("Sprawdź połączenie i potwierdź postój.","Check connection and standstill.")).foregroundStyle(.orange) }
+                            if let item = live.survey { SurveyRows(item:item) }
+                        } footer: {
+                            Text(diagnosticText("Tylko na postoju (0 km/h). Test sprawdza 44 adresy CAN, także dla wyposażenia opcjonalnego. W trakcie skanu monitorowanie jest wstrzymane.","Park first (0 km/h). Tests 44 CAN addresses including optional equipment. Monitoring pauses during a scan."))
+                        }
+                        if !live.busyTest {
+                            Section { DetailShare(text:live.detailedReport) }
+                        }
+                    } else if link.state == .ready {
+                        LivePanel()
+                    } else {
+                        Button("Adapter OBD2",systemImage:"antenna.radiowaves.left.and.right") { panel = .adapter }
+                    }
+                    Section {
+                        NavigationLink(diagnosticText("Zapisane skany","Saved scans")) { SurveyArchive() }
+                        if link.state == .ready && live.phase == .running {
+                            NavigationLink(diagnosticText("Ustawienia zaawansowane ECU","Advanced ECU settings")) { ScrollView { LivePanel().padding() } }
+                        }
+                        if link.journal.writeFailed { Label("Błąd zapisu",systemImage:"exclamationmark.triangle") }
+                    }
+                }
+            }.navigationTitle("Diagnostyka")
+        }
+    }
+}
+
+struct SurveyRows: View {
+    let item: VehicleSurvey
+    var allowExport = true
+    private func title(_ row: ModuleRead) -> String {
+        let labels = row.names.components(separatedBy:"|")
+        return diagnosticText(labels.first ?? row.id,labels.last ?? row.id)
+    }
+    var body: some View {
+        let unknown = item.modules.filter { $0.codes == nil }
+        Text(item.date,style:.time).font(.caption)
+        if !item.finished { Text(diagnosticText("Skan niepełny","Partial scan")).foregroundStyle(.orange) }
+        LabeledContent(diagnosticText("Odczytane moduły","Modules read"),value:String(item.responses))
+        if item.responses > 0 {
+            LabeledContent(diagnosticText("Kody w odczytanych modułach","Codes in responding modules"),value:String(item.faults))
+        }
+        ForEach(item.modules.filter { $0.codes?.isEmpty == false }) { row in
+            DisclosureGroup {
+                ForEach(Array((row.codes ?? []).enumerated()),id:\.offset) { entry in
+                    let code = entry.element
+                    let status = UInt8(code.suffix(2),radix:16) ?? 0
+                    VStack(alignment:.leading,spacing:6) {
+                        Text(code).font(.headline.monospaced())
+                        Text(status & 1 != 0 ? diagnosticText("Test zgłasza usterkę","Test failed") : diagnosticText("Wpis w pamięci","Recorded status"))
+                        if status & 8 != 0 { Text(diagnosticText("Potwierdzony","Confirmed")) }
+                        if status & 4 != 0 { Text(diagnosticText("Oczekujący","Pending")) }
+                        Text(explainFault(String(code.prefix(5)))).font(.subheadline)
+                    }
+                }
+            } label: { Label(title(row),systemImage:"exclamationmark.triangle").foregroundStyle(.orange) }
+        }
+        DisclosureGroup(diagnosticText("Odczytane bez kodów","Read with no codes")) {
+            ForEach(item.modules.filter { $0.codes?.isEmpty == true }) { row in Text(title(row)) }
+        }
+        if !unknown.isEmpty {
+            DisclosureGroup(diagnosticText("Bez wyniku","No result") + " (\(unknown.count))") {
+                Text(diagnosticText("Adres może być nieużywany, adapter mógł nie otrzymać odpowiedzi lub jej format jest nieobsługiwany. To nie jest lista awarii.","These addresses may be unused, unavailable or unsupported. This is not a fault list.")).font(.footnote)
+                ForEach(unknown) { row in LabeledContent(title(row),value:row.note) }
+            }
+        }
+        if allowExport {
+        ShareLink(item:item.summary) { Label(diagnosticText("Udostępnij skan","Share scan"),systemImage:"square.and.arrow.up") }
+        PDFExport(text:item.summary)
+        }
+    }
+}
+
+struct SurveyArchive: View {
+    @EnvironmentObject var link: AdapterLink
+    var body: some View {
+        List {
+            NavigationLink("Raporty") { ReportsView() }
+            Section("VAG · UDS") {
+                if !link.journal.vehicle.isEmpty, let scans = link.journal.ledger.surveys, scans.count >= 2 {
+                    NavigationLink(diagnosticText("Porównaj skany","Compare scans")) { SurveyComparison(scans:scans) }
+                }
+                ForEach(link.journal.ledger.surveys ?? []) { item in
+                    NavigationLink(item.date.formatted(date:.abbreviated,time:.standard)) {
+                        List { SurveyRows(item:item) }.navigationTitle("VAG · UDS")
+                    }
+                }
+            }
+            Section(diagnosticText("Kopie przed próbą kasowania","Pre-clear backups")) {
+                ForEach(link.journal.ledger.clearEvents ?? [],id:\.date) { scan in
+                    NavigationLink(scan.date.formatted(date:.abbreviated,time:.standard)) {
+                        List { FaultResults(scan:scan) }
+                    }
+                }
+            }
+        }.navigationTitle(diagnosticText("Zapisane skany","Saved scans"))
+    }
+}
+
+struct ClearPanel: View {
+    @EnvironmentObject var link: AdapterLink
+    @State private var confirm = false
+    private var live: LiveSession { link.live }
+    var body: some View {
+        Section {
+            Button(diagnosticText("Skasuj kody emisji","Clear emission codes"),role:.destructive) { confirm = true }
+                .disabled(live.busyTest || live.bus != .can11 || live.phase != .running || live.scan?.hasErasable != true || link.journal.writeFailed || live.number(.speed) != 0 || live.number(.rpm) != 0)
+                .confirmationDialog(diagnosticText("Skasować pamięć błędów emisji silnika?","Clear engine emission memory?"),isPresented:$confirm,titleVisibility:.visible) {
+                    Button(diagnosticText("Zapisz kopię i skasuj","Back up and clear"),role:.destructive) {
+                        link.live.eraseRequest = Date()
+                    }
+                } message: {
+                    Text(diagnosticText("Po naprawie. Usunie też dane z chwili błędu i zresetuje testy gotowości emisji. Kody trwałe mogą pozostać. Nie wyłączaj zapłonu.","Only after repair. Clears freeze frames and resets readiness tests. Permanent codes can remain. Keep ignition on."))
+                }
+            if live.erasing { ProgressView() }
+            else if let result = live.clearOutcome {
+                Text(result == .acknowledged ? diagnosticText("Sterownik potwierdził polecenie. Sprawdź ponowny odczyt powyżej.","Command acknowledged. Review the new scan above.") : (result == .blocked ? diagnosticText("Operacja zatrzymana. Sprawdź warunki i wykonaj nowy skan.","Operation blocked. Check conditions and scan again.") : diagnosticText("Brak potwierdzenia. Sprawdź ponowny odczyt.","No acknowledgement. Check the new scan.")))
+            }
+        } header: { Text("OBD-II · 04") } footer: {
+            Text(diagnosticText("Wymaga kodów zapisanych lub oczekujących, CAN 11-bit, włączonego zapłonu, wyłączonego silnika i postoju. Dotyczy całej pamięci emisji silnika. Kasowanie nie usuwa przyczyny usterki.","Requires stored or pending codes, 11-bit CAN, ignition on, engine off and vehicle stationary. Clears engine emission memory. Repair the underlying cause first."))
+        }
+    }
+}
+
+import UniformTypeIdentifiers
+import UIKit
+
+private struct ExportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.pdf,.commaSeparatedText] }
+    let bytes: Data
+    init(_ bytes: Data) { self.bytes = bytes }
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        bytes = data
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents:bytes)
+    }
+}
+
+struct PDFExport: View {
+    let text: String
+    var csv = false
+    @State private var document: ExportDocument?
+    @State private var exporting = false
+    @State private var error = false
+    private func render() -> Data {
+        let bounds = CGRect(x:0,y:0,width:595,height:842)
+        return UIGraphicsPDFRenderer(bounds:bounds).pdfData { page in
+            var y: CGFloat = 840
+            let body: [NSAttributedString.Key:Any] = [.font:UIFont.systemFont(ofSize:12),.foregroundColor:UIColor.black]
+            for line in text.components(separatedBy:"\n") {
+                let value = line as NSString
+                let h = ceil(value.boundingRect(with:CGSize(width:515,height:800),options:.usesLineFragmentOrigin,attributes:body,context:nil).height) + 10
+                if y+h > 795 {
+                    page.beginPage()
+                    ("DPF Insight   /   OBD2" as NSString).draw(at:CGPoint(x:40,y:36),withAttributes:[.font:UIFont.boldSystemFont(ofSize:21),.foregroundColor:UIColor.black])
+                    y = 85
+                }
+                value.draw(in:CGRect(x:40,y:y,width:515,height:h),withAttributes:body)
+                y += h
+            }
+        }
+    }
+    var body: some View {
+        Button {
+            document = ExportDocument(csv ? Data(text.utf8) : render())
+            exporting = true
+        } label: { Label(csv ? "CSV" : "PDF",systemImage:"square.and.arrow.down") }
+        .fileExporter(isPresented:$exporting,document:document,contentType:csv ? .commaSeparatedText : .pdf,defaultFilename:"DPF-Insight") { result in
+            if case .failure = result { error = true }
+            document = nil
+        }.alert("Błąd zapisu",isPresented:$error) { Button("OK") {} }
+    }
+}
+
+struct CompatibilityView: View {
+    @EnvironmentObject var link: AdapterLink
+    private var live: LiveSession { link.live }
+    private var pending: Bool { live.phase == .probing || (live.phase == .running && !live.extendedDone) }
+    var body: some View {
+        List {
+            Section {
+                LabeledContent("Adapter OBD2",value:link.active?.name ?? "—")
+                if live.phase == .idle || live.phase == .failed {
+                    Button("Sprawdź kompatybilność") { link.startDiagnostics(bus:.automatic,layout:.automatic) }.disabled(link.state != .ready || live.conflict)
+                } else if pending { ProgressView("Test kompatybilności…") }
+                LabeledContent(diagnosticText("Pomiary DPF","DPF readings"),value:String(live.dpfCount))
+                if let scan = live.scan {
+                    LabeledContent(diagnosticText("Grupy kodów OBD","OBD code groups"),value:String(scan.groups.count)+"/3")
+                } else { Text(diagnosticText("Skan silnika jeszcze niewykonany.","Engine not yet scanned.")) }
+                if let item = live.survey {
+                    LabeledContent(diagnosticText("Odpowiedzi modułów VAG","VAG module responses"),value:String(item.responses)+" / "+String(item.modules.count))
+                } else { Text(diagnosticText("Skan modułów jeszcze niewykonany.","Modules not yet scanned.")) }
+            }
+            Section(diagnosticText("Co udało się odczytać?","Available readings")) {
+                ForEach([Metric.calculated,.measured,.distance,.inlet,.outlet,.pressure,.ash,.ashLimit,.oil,.speed,.rpm]) { m in
+                    DisclosureGroup {
+                        Text(live.reason(m) ?? diagnosticText("Pomiar dostępny w tej sesji.","Available this session.")).font(.footnote)
+                    } label: {
+                        HStack {
+                            Image(systemName:live.available(m) ? "checkmark.circle.fill" : pending ? "clock" : "minus.circle")
+                                .foregroundStyle(live.available(m) ? Color.accentInk : Color.secondary)
+                            Text(m.info.title)
+                        }
+                    }
+                }
+            }
+            Text(diagnosticText("Brak wyniku dotyczy bieżącej sesji. Zgodność zależy od auta, sterownika i adaptera. Dotknij pomiaru, aby poznać szczegóły.","Missing values apply to this session. Coverage depends on vehicle, ECU and adapter. Tap a row for details.")).font(.footnote)
+        }.navigationTitle(diagnosticText("Zgodność z autem","Compatibility")).navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct FaultDetail: View {
+    let code:String
+    let scan:FaultScan
+    var demo:Bool
+    @EnvironmentObject var link: AdapterLink
+    private var occurrences: [Date] {
+        let dates = demo || link.journal.vehicle.isEmpty ? [] : link.journal.ledger.reports.compactMap { entry -> Date? in
+            guard let item = entry.scan, item.date <= scan.date, item.groups.values.contains(where:{ $0.contains(code) }) else { return nil }
+            return item.date
+        }
+        return Array(Set(dates+[scan.date])).sorted()
+    }
+    var body: some View {
+        List {
+            Section(diagnosticText("Znaczenie kodu","Code meaning")) {
+                Text(explainFault(code))
+                if scan.groups["03"]?.contains(code) == true { Label(diagnosticText("Zapisany","Stored"),systemImage:"tray") }
+                if scan.groups["07"]?.contains(code) == true { Label(diagnosticText("Oczekujący","Pending"),systemImage:"clock") }
+                if scan.groups["0A"]?.contains(code) == true { Label(diagnosticText("Trwały","Permanent"),systemImage:"lock") }
+            }
+            if scan.freeze["DTC"] == code {
+                Section("Freeze Frame") {
+                    ForEach(scan.freeze.keys.sorted(),id:\.self) { key in LabeledContent(key,value:scan.freeze[key] ?? "—") }
+                }
+            }
+            Section(diagnosticText("Odczyty z tym kodem","Scans with this code")) {
+                ForEach(occurrences.reversed(),id:\.self) { date in Text(date,format:.dateTime.year().month().day().hour().minute().second()) }
+                Text(diagnosticText("Lista obejmuje bieżący wynik i zachowane raporty wybranego auta do tej daty. Nie określa liczby awarii.","Includes this reading and retained reports for the selected vehicle up to this date. This is not a failure count.")).font(.footnote)
+            }
+        }.navigationTitle(code)
+    }
+}
+
+struct SurveyComparison: View {
+    let scans:[VehicleSurvey]
+    @State private var older = 1
+    @State private var newer = 0
+    var body: some View {
+        List {
+            Picker(diagnosticText("Wcześniejszy","Previous"),selection:$older) {
+                ForEach(scans.indices.filter { $0 > newer },id:\.self) { i in
+                    Text(scans[i].date,format:.dateTime.day().month().year().hour().minute().second()).tag(i)
+                }
+            }
+            Picker(diagnosticText("Późniejszy","Later"),selection:$newer) {
+                ForEach(scans.indices.filter { $0 < older },id:\.self) { i in
+                    Text(scans[i].date,format:.dateTime.day().month().year().hour().minute().second()).tag(i)
+                }
+            }
+            if scans.indices.contains(older), scans.indices.contains(newer) {
+                let rows = scans[newer].differences(from:scans[older])
+                if rows.isEmpty { Text(diagnosticText("Brak odpowiedzi do porównania.","No responses to compare.")) }
+                ForEach(rows) { row in
+                    let names = row.name.components(separatedBy:"|")
+                    Section(diagnosticText(names.first ?? row.id,names.last ?? row.id)) {
+                        if !row.comparable { Text(diagnosticText("Brak wyniku w jednym ze skanów","Missing result in one scan")).foregroundStyle(.secondary) }
+                        else {
+                            if !row.added.isEmpty { LabeledContent(diagnosticText("Nowe","New"),value:row.added.joined(separator:", ")) }
+                            if !row.missing.isEmpty { LabeledContent(diagnosticText("Nieobecne","Absent"),value:row.missing.joined(separator:", ")) }
+                            if !row.changed.isEmpty { LabeledContent(diagnosticText("Zmieniony status","Status changed"),value:row.changed.joined(separator:", ")) }
+                            if row.added.isEmpty && row.missing.isEmpty && row.changed.isEmpty { Text(diagnosticText("Bez zmian","Unchanged")) }
+                        }
+                    }
+                }
+            }
+        }.navigationTitle(diagnosticText("Porównaj skany","Compare scans"))
     }
 }

@@ -1,6 +1,6 @@
 Aktualizacja przez Codemagic — zacznij od UPDATE.txt. Poniżej osobny wariant dla GitHub Actions.
 
-DPF INSIGHT 0.8.0  |  WINDOWS 11 → GITHUB → IPHONE
+DPF INSIGHT 0.10.0  |  WINDOWS 11 → GITHUB → IPHONE
 ==================================================
 
 ZIP zawiera projekt iOS. Plik DPFInsight.ipa powstanie dopiero po udanej
@@ -24,10 +24,10 @@ Nie umieszczaj loginów, haseł, certyfikatów ani kodów SMS w repozytorium.
 • Skopiuj do otwartego katalogu CAŁĄ ZAWARTOŚĆ rozpakowanego folderu
   DPFInsight (Ctrl+A, Ctrl+C, Ctrl+V). Nie kopiuj samego folderu ani ZIP-a.
   Nie usuwaj katalogu .git. Obok README muszą leżeć App, Island, Core, Views,
-  Transport, Tests, Resources, Scripts, DPFInsight.xcodeproj i .github.
+  Island, Store, Transport, Tests, Resources, Scripts, DPFInsight.xcodeproj i .github.
   W razie potrzeby w Eksploratorze włącz Widok → Pokaż → Ukryte elementy.
 • W GitHub Desktop sprawdź, czy Changes zawiera .github/workflows/iphone.yml.
-  W Summary wpisz „DPF Insight 0.8.0”, kliknij Commit to main, potem Push origin.
+  W Summary wpisz „DPF Insight 0.10.0”, kliknij Commit to main, potem Push origin.
   Ten krok przesyła kod na Twoje prywatne konto. Nie uruchamia kompilacji.
 
 2. Sprawdź limit, zbuduj i pobierz IPA
@@ -106,16 +106,4 @@ po usunięciu danych prywatnych. Nie powtarzaj bez zmian nieudanego buildu.
 • Po „Adapter połączony” otwórz Monitor. W dieslu VAG pozostaw Auto
   i naciśnij „Sprawdź kompatybilność”. Otwórz Parametry. Kreska oznacza
   brak odczytu. Sam odczyt napięcia nie potwierdza obsługi DPF.
-• Przed zatrzymaniem odczytu wybierz w Monitorze „Udostępnij test bez
-  danych pojazdu”. Skopiuj tekst do Notatek lub zachowaj w Plikach.
-  Raport zawiera wyniki zapytań bez VIN-u i wartości pomiarowych.
-  Przy błędach połączenia zajrzyj do Adapter OBD2 → Dziennik lokalny.
-• Profile są eksperymentalne. Zweryfikuj odczyty niezależnym narzędziem.
-  Aplikacja nie uruchamia regeneracji serwisowej. Nie obsługuj jej w ruchu.
-
-Pomoc
-https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow
-https://docs.github.com/en/actions/concepts/billing-and-usage
-https://sideloadly.io/
-https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device/
-https://developer.apple.com/help/account/basics/about-your-developer-account
+• Skanowanie, pełny raport i ograniczenia opisuje UPDATE.txt. Dla App Store otwórz Store/README.md.

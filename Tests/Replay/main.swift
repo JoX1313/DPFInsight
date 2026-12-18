@@ -125,3 +125,30 @@ precondition(trend.sootRate == 5)
 trend.points[15].duringRegen = true
 precondition(trend.sootRate == nil)
 print("DTC changes and trend isolation OK")
+let demo = Ledger.demo
+precondition(demo.trips(after:.distantPast).count == 10)
+precondition(demo.trips(after:.distantFuture).isEmpty)
+precondition(demo.trips(after:.distantPast).allSatisfy { t in t.samples.count == 37 && t.samples.allSatisfy { $0.session == t.id } })
+precondition(demo.forecast(100) == "≈ 205–275 km")
+precondition(demo.forecast(400) == nil && demo.forecast(-1) == nil)
+precondition(Ledger.changeOfThree([100,100,100,200,200,200]) == -50)
+precondition(Ledger.changeOfThree([100,100,100,0,0,0]) == nil)
+var few = demo
+few.cycles = Array(few.cycles.prefix(5))
+few.cycles[0].observedStart = false
+precondition(few.forecast(20) == nil && few.change == nil)
+precondition(demo.residualChange == 0)
+print("Trips, trend windows, missing samples and forecast OK")
+let engineRoute = ModuleRoute.all[0]
+var oldSurvey = VehicleSurvey()
+oldSurvey.modules = [ModuleRead(engineRoute,reply:"5902FF24530009")]
+var later = VehicleSurvey()
+later.modules = [ModuleRead(engineRoute,reply:"—NO DATA")]
+let noResult = later.differences(from:oldSurvey)
+precondition(noResult.count == 1 && !noResult[0].comparable && noResult[0].missing.isEmpty)
+later.modules = [ModuleRead(engineRoute,reply:"5902FF2453000820020009")]
+let delta = later.differences(from:oldSurvey)[0]
+precondition(delta.added == ["P2002-00"] && delta.changed == ["P2453-00"] && delta.missing.isEmpty)
+later.modules = [ModuleRead(engineRoute,reply:"5902FF")]
+precondition(later.differences(from:oldSurvey)[0].missing == ["P2453-00"])
+print("Scan comparison including missing responses OK")

@@ -1,9 +1,56 @@
 import Foundation
 import Combine
+#if os(iOS)
+import UIKit
+#endif
 
-// Adapter settings and fixed read-only services 01, 02, 03, 07, 0A and 22.
+// Fixed diagnostic commands. Service 04 is gated by a separate confirmation and live checks.
 // No arbitrary user input or ECU commands can be enqueued.
 enum ELMCommand: String {
+    case readUDS = "1902AF", eraseEmissions = "04"
+    case tx757 = "ATSH757", rx757 = "ATCRA7C1"
+    case tx74F = "ATSH74F", rx74F = "ATCRA7B9"
+    case tx710 = "ATSH710", rx710 = "ATCRA77A"
+    case tx773 = "ATSH773", rx773 = "ATCRA7DD"
+    case tx713 = "ATSH713", rx713 = "ATCRA77D"
+    case tx7E1 = "ATSH7E1", rx7E1 = "ATCRA7E9"
+    case tx714 = "ATSH714", rx714 = "ATCRA77E"
+    case tx715 = "ATSH715", rx715 = "ATCRA77F"
+    case tx70E = "ATSH70E", rx70E = "ATCRA778"
+    case tx712 = "ATSH712", rx712 = "ATCRA77C"
+    case tx746 = "ATSH746", rx746 = "ATCRA7B0"
+    case tx70A = "ATSH70A", rx70A = "ATCRA774"
+    case tx74E = "ATSH74E", rx74E = "ATCRA7B8"
+    case tx769 = "ATSH769", rx769 = "ATCRA7D3"
+    case tx754 = "ATSH754", rx754 = "ATCRA7BE"
+    case tx730 = "ATSH730", rx730 = "ATCRA79A"
+    case tx70F = "ATSH70F", rx70F = "ATCRA779"
+    case tx71D = "ATSH71D", rx71D = "ATCRA787"
+    case tx772 = "ATSH772", rx772 = "ATCRA7DC"
+    case tx755 = "ATSH755", rx755 = "ATCRA7BF"
+    case tx74A = "ATSH74A", rx74A = "ATCRA7B4"
+    case tx74B = "ATSH74B", rx74B = "ATCRA7B5"
+    case tx752 = "ATSH752", rx752 = "ATCRA7BC"
+    case tx70B = "ATSH70B", rx70B = "ATCRA775"
+    case tx74C = "ATSH74C", rx74C = "ATCRA7B6"
+    case tx74D = "ATSH74D", rx74D = "ATCRA7B7"
+    case tx70D = "ATSH70D", rx70D = "ATCRA777"
+    case tx718 = "ATSH718", rx718 = "ATCRA782"
+    case tx76C = "ATSH76C", rx76C = "ATCRA7D6"
+    case tx76F = "ATSH76F", rx76F = "ATCRA7D9"
+    case tx747 = "ATSH747", rx747 = "ATCRA7B1"
+    case tx728 = "ATSH728", rx728 = "ATCRA792"
+    case tx70C = "ATSH70C", rx70C = "ATCRA776"
+    case tx751 = "ATSH751", rx751 = "ATCRA7BB"
+    case tx732 = "ATSH732", rx732 = "ATCRA79C"
+    case tx723 = "ATSH723", rx723 = "ATCRA78D"
+    case tx72D = "ATSH72D", rx72D = "ATCRA797"
+    case tx76A = "ATSH76A", rx76A = "ATCRA7D4"
+    case tx71B = "ATSH71B", rx71B = "ATCRA785"
+    case tx767 = "ATSH767", rx767 = "ATCRA7D1"
+    case tx758 = "ATSH758", rx758 = "ATCRA7C2"
+    case tx756 = "ATSH756", rx756 = "ATCRA7C0"
+    case tx753 = "ATSH753", rx753 = "ATCRA7BD"
     case defaults = "ATD", functional = "ATSH7DF"
     case iso = "ATTP3", kwpSlow = "ATTP4", kwpFast = "ATTP5"
     case protocol11 = "ATTP6", protocol29 = "ATTP7"
@@ -150,6 +197,7 @@ final class AdapterLink: ObservableObject, AdapterTransport {
 
     func clearLog() { log.removeAll(); bleReport = "" }
     func forget() {
+        devices.removeAll()
         disconnect()
         UserDefaults.standard.removeObject(forKey: "adapter")
         saved = nil
@@ -246,7 +294,9 @@ final class AdapterLink: ObservableObject, AdapterTransport {
             current = nil
             cooling = true
             schedule = Task { [weak self] in
-                do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+                guard let mode = self?.live.pace else { return }
+                let delay = job.command.rawValue.hasPrefix("AT") ? 35 : (mode == 1 ? 110 : (mode == 2 ? 6 : (unsupportedReply ? 65 : 18)))
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
                 guard let self, !Task.isCancelled else { return }
                 self.cooling = false
                 self.pump()
@@ -306,6 +356,13 @@ final class AdapterLink: ObservableObject, AdapterTransport {
     private func pump() {
         guard current == nil, !pending.isEmpty, !cooling, let channel else { return }
         let job = pending.removeFirst()
+        if job.command == .eraseEmissions {
+            #if os(iOS)
+            guard UIApplication.shared.applicationState == .active else { job.callback(nil); pump(); return }
+            #endif
+            guard live.erasing, live.phase == .running, live.bus == .can11,
+                  live.number(.rpm) == 0, live.number(.speed) == 0 else { job.callback(nil); pump(); return }
+        }
         current = job
         frame = ElmFrame()
         record(state, job.command.rawValue)

@@ -1,2 +1,2 @@
-"NSBluetoothAlwaysUsageDescription" = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
-"NSLocalNetworkUsageDescription" = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";
+"NSBluetoothAlwaysUsageDescription" = "Bluetooth łączy iPhone’a z adapterem OBD2 do odczytu parametrów auta i obsługi kodów usterek.";
+"NSLocalNetworkUsageDescription" = "Sieć lokalna pozwala odczytywać parametry auta i obsługiwać kody usterek przez adapter OBD2 Wi-Fi.";

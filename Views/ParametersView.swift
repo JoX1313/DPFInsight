@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import Charts
 
 struct MetricValue: View {
     @AppStorage("currentVehicle") private var vehicleID = ""
@@ -15,7 +16,7 @@ struct MetricValue: View {
     let metric: Metric
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
-            Text(content).monospacedDigit()
+            Text(content).monospacedDigit().contentTransition(.numericText()).animation(.linear(duration:0.14),value:content)
             if !metric.info.unit.isEmpty {
                 Text(verbatim: metric.info.unit == "obr./min" ? "rpm" : (metric.info.unit == "mg/skok" ? String(localized: "mg/skok") : metric.info.unit)).font(.caption).foregroundStyle(.secondary)
             }
@@ -31,8 +32,18 @@ struct ParametersView: View {
     @Query private var vehicles: [Vehicle]
     @AppStorage("showMissing") private var showMissing = false
     @State private var search = ""
+    @State private var category = 0
+    @AppStorage("pinnedSignals") private var pinned = ""
     var matches: [Metric] {
-        let items = Metric.allCases.filter { search.isEmpty || String(localized: $0.info.title).localizedCaseInsensitiveContains(search) }
+        let all = Metric.allCases.filter { search.isEmpty || String(localized: $0.info.title).localizedCaseInsensitiveContains(search) }
+        let items = all.filter { metric in
+            switch category {
+            case 1: return pinned.split(separator:",").contains(Substring(metric.rawValue))
+            case 2: return chartMetrics.contains(metric) && ![Metric.speed,.rpm,.voltage,.oil,.coolant,.rate,.rail,.mapAir,.airFlow,.powerLoad].contains(metric) || [Metric.load,.duration,.ashLimit,.interrupted,.rawDelta,.sinceFuel].contains(metric)
+            case 3: return [Metric.rpm,.speed,.powerLoad,.mapAir,.pedal,.airFlow,.rail,.rate,.tank,.ambient,.airTemp,.oil,.coolant,.voltage,.runTime,.baro,.ecu,.engine,.engineType].contains(metric)
+            default: return true
+            }
+        }
         guard !model.demo, link.live.phase == .running else { return items }
         func available(_ item: Metric) -> Bool {
             link.live.available(item) || (item == .engine && vehicles.contains { $0.id.uuidString == selectedID && !$0.engine.isEmpty })
@@ -40,8 +51,14 @@ struct ParametersView: View {
         return items.filter(available) + ((showMissing || !search.isEmpty) ? items.filter { !available($0) } : [])
     }
     var body: some View {
-        NavigationStack {
-            List {
+        List {
+                Picker("",selection:$category) {
+                    Text(diagnosticText("Wszystkie","All")).tag(0)
+                    Image(systemName:"star.fill").accessibilityLabel(diagnosticText("Ulubione","Favorites")).tag(1)
+                    Text("DPF").tag(2)
+                    Text(diagnosticText("Silnik","Engine")).tag(3)
+                }.pickerStyle(.segmented).listRowBackground(Color.clear)
+                if category == 1 && matches.isEmpty { Text(diagnosticText("Otwórz parametr i dotknij gwiazdki. By zobaczyć także brakujące odczyty, włącz ich wyświetlanie.","Tap the star inside a parameter. Enable unavailable readings to include missing values.")) }
                 if !model.demo && !link.live.running {
                     Label("Dostępne są opisy parametrów", systemImage: "antenna.radiowaves.left.and.right.slash")
                         .foregroundStyle(.secondary).font(.footnote)
@@ -65,11 +82,13 @@ struct ParametersView: View {
             .overlay { if matches.isEmpty && !search.isEmpty { ContentUnavailableView.search(text: search) } }
             .navigationTitle("Parametry")
             .searchable(text: $search, prompt: "Szukaj parametru")
-        }
     }
 }
 
 struct MetricDetail: View {
+    @AppStorage("pinnedSignals") private var pinned = ""
+    private var favorites: [String] { pinned.split(separator:",").map(String.init) }
+
     @AppStorage("currentVehicle") private var key = ""
     @Query private var vehicles: [Vehicle]
     private var garageEngine: String { vehicles.first { $0.id.uuidString == key }?.engine ?? "" }
@@ -96,6 +115,12 @@ struct MetricDetail: View {
                         Text("Szacunek").font(.caption)
                     } else { Text("Brak zgodnych odczytów").font(.caption.bold()) }
                     Spacer()
+                    Button {
+                        var ids = favorites
+                        if ids.contains(metric.rawValue) { ids.removeAll { $0 == metric.rawValue } } else { ids.append(metric.rawValue) }
+                        pinned = ids.joined(separator:",")
+                    } label: { Image(systemName:favorites.contains(metric.rawValue) ? "star.fill" : "star") }
+                    .accessibilityLabel(diagnosticText("Ulubione","Favorites"))
                     Button("Gotowe") { dismiss() }
                 }
                 Text(metric.info.title).font(.title2.bold())
@@ -112,7 +137,8 @@ struct MetricDetail: View {
                     Text(diagnosticText("Odczyt wynosi 0°C. Sam wynik nie rozstrzyga, czy to temperatura oleju, czy wartość zastępcza. Porównaj źródła w diagnostyce.","A zero reading alone cannot distinguish actual temperature from a placeholder. Compare sources in diagnostics.")).font(.footnote)
                 }
 
-                if !model.demo && link.live.available(metric), let stamp = link.live.updated {
+                if !model.demo, let points = link.live.tracks[metric], let stamp = points.last?.id {
+                    if points.count > 1 { LiveGraph(points:points,metric:metric) }
                     Text(stamp, style: .time).font(.caption.monospacedDigit())
                 }
                 if chartMetrics.contains(metric) {
@@ -120,6 +146,31 @@ struct MetricDetail: View {
                 }
                 if metric == .load || metric == .duration { Text("guide.estimate").font(.footnote) }
             }.padding(24)
+        }.onAppear { link.live.focus = metric }
+        .onDisappear { link.live.focus = nil }
+    }
+}
+
+struct LiveGraph: View {
+    let points: [SignalPoint]
+    let metric: Metric
+    var body: some View {
+        let numbers = points.map { $0.value }
+        let mean = numbers.reduce(0,+) / Double(max(1,numbers.count))
+        VStack(alignment:.leading,spacing:10) {
+            Label(diagnosticText("Ostatnie pomiary","Recent readings"),systemImage:"waveform.path.ecg").font(.headline)
+            Chart(points) { point in
+                LineMark(x:.value("t",point.id), y:.value("y",point.value)).foregroundStyle(Color.accentInk)
+            }.frame(height:150)
+            HStack {
+                ForEach(Array([numbers.min() ?? 0,mean,numbers.max() ?? 0].enumerated()),id:\.offset) { pair in
+                    VStack {
+                        Text(["Min",diagnosticText("Średnia","Avg"),"Max"][pair.offset]).font(.caption)
+                        Text(pair.element.formatted(.number.precision(.fractionLength(2)))).font(.subheadline.monospacedDigit())
+                    }.frame(maxWidth:.infinity)
+                }
+            }
+            PDFExport(text:"timestamp,metric,value\n" + points.map { "\($0.id.timeIntervalSince1970),\(metric.rawValue),\($0.value)" }.joined(separator:"\n"),csv:true)
         }
     }
 }
@@ -146,7 +197,7 @@ struct CustomizeView: View {
                     .disabled(chosen && model.cards.count == 1)
                 }
             } header: {
-                Text("Zostaw co najmniej jedną kartę. Kolejność wyboru określa układ.")
+                Text(diagnosticText("Wybierz pomiary do trybu jazdy. Dodatkowe odczyty pojawią się też na Monitorze, bez powtarzania głównych wskazań.","Choose measurements for driving. Extra readings also appear on Monitor without duplicating main readings."))
             }
         }.navigationTitle("Karty monitora")
     }

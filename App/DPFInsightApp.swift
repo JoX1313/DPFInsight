@@ -15,7 +15,7 @@ struct DPFInsightApp: App {
 }
 
 enum Panel: String, Identifiable {
-    case adapter, customize, add
+    case adapter, customize, add, settings
     var id: String { rawValue }
 }
 
@@ -32,16 +32,14 @@ struct RootView: View {
         Group {
             if introduced {
                 TabView(selection: $tab) {
-                    MonitorView(panel: $panel, selected: $metric)
+                    MonitorView(panel: $panel, selected: $metric, tab:$tab)
                         .tabItem { Label("Monitor", systemImage: "gauge.with.dots.needle.67percent") }.tag(0)
-                    ParametersView(selected: $metric)
-                        .tabItem { Label("Parametry", systemImage: "slider.horizontal.3") }.tag(1)
+                    DiagnosticsHome(selected:$metric, panel:$panel)
+                        .tabItem { Label("Diagnostyka",systemImage:"stethoscope") }.tag(1)
                     HistoryView()
-                        .tabItem { Label("Historia", systemImage: "clock.arrow.circlepath") }.tag(2)
-                    GarageView(panel: $panel)
-                        .tabItem { Label("Garaż", systemImage: "car.2.fill") }.tag(3)
-                    SettingsView(panel: $panel)
-                        .tabItem { Label("Ustawienia", systemImage: "gearshape") }.tag(4)
+                        .tabItem { Label("Historia", systemImage:"clock.arrow.circlepath") }.tag(2)
+                    NavigationStack { GarageView(panel:$panel) }
+                        .tabItem { Label("Garaż", systemImage:"car.2.fill") }.tag(3)
                 }
                 .safeAreaInset(edge: .top, spacing: 0) { DemoBanner() }
             } else {
@@ -58,6 +56,7 @@ struct RootView: View {
                     case .adapter: AdapterView { tab = 0 }
                     case .customize: CustomizeView()
                     case .add: VehicleForm()
+                    case .settings: SettingsView(panel:$panel)
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
@@ -83,6 +82,9 @@ struct RootView: View {
         }
         .onChange(of: activity, initial: true) { _, phase in
             if phase == .background {
+                link.live.abortSurvey = true
+                link.live.wantSurvey = false
+                link.live.eraseRequest = nil
                 if !link.keepBLE { link.suspend() }
             }
             else if phase == .active && introduced && !model.demo { link.resume() }

@@ -56,6 +56,11 @@ static int payload(uint32_t req,const char *s,uint8_t *b) {
         for(int i=len+1;i<count;i++)if(b[i]!=b[len])return -1;
         count=len;
     }
+    if(req==0x1902AF) {
+        if(count<3 || b[0]!=0x59 || b[1]!=2 || !(b[2]&0xAF) || (count-3)%4)return -1;
+        for(int i=3;i<count;i+=4) if(!(b[i+3]&b[2]) || !(b[i]|b[i+1]|b[i+2]))return -1;
+        return count;
+    }
     if(req==3 || req==7 || req==10) {
         if(count<2 || b[0]!=req+64 || count!=2+2*b[1])return -1;
         return count;
@@ -228,4 +233,12 @@ int dpf_transition(int ecu, int tracking, int hotDecline, int reset,
     if(interruptionsIncreased)return 4;
     if(ecu==0 || cool)return 5;
     return 0;
+}
+
+int dpf_uds(const char *s, uint8_t *out, int capacity) {
+    uint8_t bytes[64];
+    int n = payload(0x1902AF,s,bytes);
+    if (!out || n<3 || capacity<n) return -1;
+    memcpy(out,bytes,(size_t)n);
+    return n;
 }

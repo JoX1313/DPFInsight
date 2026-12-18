@@ -1,89 +1,88 @@
 import SwiftUI
 
-/// A section through a ceramic cartridge. Coordinates are in a 340 × 150 design grid.
+// Orthographic projection of the cartridge and open longitudinal channels.
+// No saturation is drawn unless a reference mass is available.
 struct FilterDrawing: View {
     var fill: Double
     var burning: Bool
     var phase: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
+    var rpm: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var rotation = 0.0
+    @GestureState private var drag = 0.0
     var body: some View {
-        Canvas { context, size in
-            context.scaleBy(x: size.width / 340, y: size.height / 150)
-            let hot: Color = burning ? Color(red: 1, green: 0.32, blue: 0.09) : .amber
-            func metal(_ top: CGFloat, _ bottom: CGFloat) -> GraphicsContext.Shading {
-                .linearGradient(Gradient(colors: [
-                    Color(white: 0.37), Color(white: 0.89), Color(white: 0.62),
-                    Color(white: 0.31), Color(white: 0.17), Color(white: 0.5)
-                ]), startPoint: CGPoint(x: 0, y: top), endPoint: CGPoint(x: 0, y: bottom))
+        let angle = max(-0.74,min(0.74,0.31+rotation+drag))
+        Canvas { c, size in
+            c.scaleBy(x:size.width/352,y:size.height/146)
+            let ink = Color(red:0.68,green:0.74,blue:0.78)
+            let heat = burning ? Color(red:1,green:0.42,blue:0.16) : Color.amber
+            let k = CGFloat(sin(angle))
+            let length = CGFloat(cos(angle))
+            func p(_ x:CGFloat,_ y:CGFloat,_ z:CGFloat) -> CGPoint {
+                CGPoint(x:176+x*length+z*k,y:73+y-0.09*x+0.12*z)
             }
-            func plate(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) -> Path {
-                Path(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r)
+            func ring(_ x:CGFloat,_ r:CGFloat) -> Path {
+                var path = Path()
+                for i in 0...48 {
+                    let a = CGFloat(i)*CGFloat.pi/24
+                    let v = p(x,r*cos(a),r*sin(a))
+                    if i == 0 { path.move(to:v) } else { path.addLine(to:v) }
+                }
+                return path
             }
-            context.fill(plate(4, 61, 332, 28, 4), with: metal(61, 89))
-            var taper = Path()
-            taper.addLines([CGPoint(x: 37, y: 58), CGPoint(x: 79, y: 27),
-                            CGPoint(x: 265, y: 27), CGPoint(x: 303, y: 58),
-                            CGPoint(x: 303, y: 92), CGPoint(x: 265, y: 123),
-                            CGPoint(x: 79, y: 123), CGPoint(x: 37, y: 92)])
-            taper.closeSubpath()
-            context.fill(taper, with: metal(27, 123))
-            for x: CGFloat in [27, 306] {
-                context.fill(plate(x, 54, 7, 42, 2), with: metal(54, 96))
+            func line(_ a:CGPoint,_ b:CGPoint,_ color:Color,_ width:CGFloat = 1) {
+                var path = Path()
+                path.move(to:a); path.addLine(to:b)
+                c.stroke(path,with:.color(color),lineWidth:width)
             }
-            context.fill(plate(69, 22, 202, 106, 19), with: metal(22, 128))
-            for x: CGFloat in [72, 257] {
-                context.fill(plate(x, 17, 11, 116, 4), with: metal(17, 133))
-                context.stroke(plate(x, 17, 11, 116, 4), with: .color(.white.opacity(0.35)), lineWidth: 0.8)
-                for y: CGFloat in [27, 75, 123] {
-                    context.fill(Path(ellipseIn: CGRect(x: x+3, y: y-2.5, width: 5, height: 5)), with: .color(.black.opacity(0.6)))
+            for side:CGFloat in [-1,1] {
+                for n in 0..<24 {
+                    let y = cos(CGFloat(n)*CGFloat.pi/12)
+                    let z = sin(CGFloat(n)*CGFloat.pi/12)
+                    let joint = p(134*side,y*13,z*13)
+                    line(p(90*side,y*50,z*50),joint,ink.opacity(0.21),0.65)
+                    line(joint,p(166*side,y*13,z*13),ink.opacity(0.22),0.65)
+                }
+                for x:CGFloat in [92,96,134,166] {
+                    c.stroke(ring(x*side,x<100 ? 51 : 13),with:.color(ink.opacity(0.74)),lineWidth:1)
                 }
             }
-            let window = plate(91, 34, 158, 82, 10)
-            context.fill(window, with: .color(Color(white: 0.095)))
-            context.stroke(window, with: .color(.white.opacity(0.55)), lineWidth: 1.3)
-            context.drawLayer { mesh in
-                mesh.clip(to: window)
-                let boundary = 116 - 82 * CGFloat(fill / 100)
-                for row in 0...12 {
-                    for col in 0...17 {
-                        let x = 91 + CGFloat(col) * 9.5 + (row.isMultiple(of: 2) ? 0 : 4.75)
-                        let y = 35 + CGFloat(row) * 8.25
-                        var cell = Path()
-                        for n in 0..<6 {
-                            let a = Double(n) * .pi / 3
-                            let point = CGPoint(x: x + 4.85 * CGFloat(sin(a)), y: y + 4.85 * CGFloat(cos(a)))
-                            if n == 0 { cell.move(to: point) } else { cell.addLine(to: point) }
-                        }
-                        cell.closeSubpath()
-                        let lit = fill > 0 && y >= boundary
-                        if fill < 0 && !burning {
-                            mesh.fill(cell,with:.color(.white.opacity((row+col).isMultiple(of:3) ? 0.095 : 0.035)))
-                        }
-                        let pulse = burning && !reduceMotion ? sin(Double(col + row + phase)) * 0.18 : 0
-                        if lit { mesh.fill(cell, with: .color(hot.opacity(0.45 + pulse))) }
-                        mesh.stroke(cell, with: .color(lit ? hot : .white.opacity(0.23)), lineWidth: 0.95)
-                    }
+            for i in -10...10 {
+                let y = CGFloat(i)*4.6
+                let z = sqrt(max(0,2500-y*y))
+                line(p(-90,y,-z),p(90,y,-z),ink.opacity(0.22),0.65)
+                line(p(-90,y,z),p(90,y,z),ink.opacity(0.55),1)
+                if i.isMultiple(of:2), fill >= 0 {
+                    let x: CGFloat = -90 + 180*CGFloat(min(100,fill))/100
+                    line(p(-90,y+1,z),p(x,y+1,z),heat,2)
                 }
                 if burning {
-                    mesh.fill(window, with: .radialGradient(Gradient(colors: [hot.opacity(0.65), .clear]),
-                        center: CGPoint(x: 170, y: 75), startRadius: 1, endRadius: 80))
+                    let x = CGFloat((phase + (i+10)*11)%120)*1.3-90
+                    line(p(x,y,z),p(x+22,y,z),heat.opacity(0.85),1.6)
                 }
             }
-            if phase > 0 && !reduceMotion {
+            let face:CGFloat = k >= 0 ? -90 : 90
+            c.fill(ring(face,50),with:.color(Color(white:0.105)))
+            c.stroke(ring(face,50),with:.color(ink),lineWidth:1.3)
+            for i in -7...7 {
+                let y = CGFloat(i)*6
+                let z = sqrt(2256-y*y)
+                line(p(face,y,z),p(face,y,-z),ink.opacity(0.6),0.7)
+                line(p(face,z,y),p(face,-z,y),ink.opacity(0.6),0.7)
+            }
+            if rpm > 0 && !reduce {
                 for i in 0..<12 {
-                    let k = CGFloat((phase + i*7) % 30) / 30
-                    let x: CGFloat = (i < 6 ? 4.0 : 270.0) + k*56
-                    let y = CGFloat(66 + (i*11)%18)
-                    context.fill(plate(x, y, 7, 1.6, 0.8), with: .color(hot.opacity(0.65)))
+                    let x = CGFloat((phase*3 + i*31)%322)-161
+                    if abs(x)>102 { line(p(x,CGFloat(i%5)*3-6,0),p(x+7,CGFloat(i%5)*3-6,0),heat,1.5) }
                 }
-            }
-            for x: CGFloat in [105, 223] {
-                context.fill(plate(x, 12, 12, 10, 2), with: metal(12, 22))
-                context.fill(plate(x-3, 10, 18, 5, 1), with: metal(10, 15))
             }
         }
-        .aspectRatio(340.0 / 150, contentMode: .fit)
-        .accessibilityHidden(true)
+        .aspectRatio(352.0/146.0,contentMode:.fit)
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance:12).updating($drag) { v,s,_ in
+            s = Double(v.translation.width)/180
+        }.onEnded { v in rotation = max(-1.05,min(0.43,rotation+Double(v.translation.width)/180)) })
+        .accessibilityLabel(diagnosticText("Schemat filtra DPF","DPF schematic"))
+        .accessibilityValue(fill < 0 ? "—" : "≈ " + String(Int(fill)) + "%")
     }
 }

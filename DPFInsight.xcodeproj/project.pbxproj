@@ -5,6 +5,8 @@
 	};
 	objectVersion = 56;
 	objects = {
+        AA0000000000000000000900 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Resources/Assets.xcassets"; sourceTree = "<group>"; };
+        AA0000000000000000000901 = {isa = PBXBuildFile; fileRef = AA0000000000000000000900; };
 
 DDDDDDDDDDDDDDDDDDDDDDD1 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = DPFIsland.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 DDDDDDDDDDDDDDDDDDDDDDD2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Island/DPFAttributes.swift"; sourceTree = "<group>"; };
@@ -19,9 +21,9 @@ DDDDDDDDDDDDDDDDDDDDDDDA = {isa = PBXNativeTarget; buildConfigurationList = DDDD
 DDDDDDDDDDDDDDDDDDDDDDDB = {isa = XCConfigurationList; buildConfigurations = (DDDDDDDDDDDDDDDDDDDDDDDC, DDDDDDDDDDDDDDDDDDDDDDDD, DDDDDDDDDDDDDDDDDDDDDDDE, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 DDDDDDDDDDDDDDDDDDDDDDDF = {isa = PBXTargetDependency; target = DDDDDDDDDDDDDDDDDDDDDDDA; targetProxy = DDDDDDDDDDDDDDDDDDDDDDD0; };
 DDDDDDDDDDDDDDDDDDDDDDD0 = {isa = PBXContainerItemProxy; containerPortal = 000000000000000000000001; proxyType = 1; remoteGlobalIDString = DDDDDDDDDDDDDDDDDDDDDDDA; remoteInfo = DPFIsland; };
-DDDDDDDDDDDDDDDDDDDDDDDC = {isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = DPFIsland; PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview.island"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Island/Info.plist"; MARKETING_VERSION = 0.8.0; CURRENT_PROJECT_VERSION = 12; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; TARGETED_DEVICE_FAMILY = 1; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";  }; };
-DDDDDDDDDDDDDDDDDDDDDDDD = {isa = XCBuildConfiguration; name = Release; buildSettings = { PRODUCT_NAME = DPFIsland; PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.mobile.island"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Island/Info.plist"; MARKETING_VERSION = 0.8.0; CURRENT_PROJECT_VERSION = 12; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; TARGETED_DEVICE_FAMILY = 1; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";  }; };
-DDDDDDDDDDDDDDDDDDDDDDDE = {isa = XCBuildConfiguration; name = TestIPA; buildSettings = { PRODUCT_NAME = DPFIsland; PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview.island"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Island/Info.plist"; MARKETING_VERSION = 0.8.0; CURRENT_PROJECT_VERSION = 12; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; TARGETED_DEVICE_FAMILY = 1; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; CODE_SIGNING_ALLOWED = NO; CODE_SIGNING_REQUIRED = NO; SUPPORTED_PLATFORMS = iphoneos; ARCHS = arm64; }; };
+DDDDDDDDDDDDDDDDDDDDDDDC = {isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = DPFIsland; PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview.island"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Island/Info.plist"; MARKETING_VERSION = 0.10.0; CURRENT_PROJECT_VERSION = 14; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; TARGETED_DEVICE_FAMILY = 1; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";  }; };
+DDDDDDDDDDDDDDDDDDDDDDDD = {isa = XCBuildConfiguration; name = Release; buildSettings = { PRODUCT_NAME = DPFIsland; PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.mobile.island"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Island/Info.plist"; MARKETING_VERSION = 0.10.0; CURRENT_PROJECT_VERSION = 14; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; TARGETED_DEVICE_FAMILY = 1; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";  }; };
+DDDDDDDDDDDDDDDDDDDDDDDE = {isa = XCBuildConfiguration; name = TestIPA; buildSettings = { PRODUCT_NAME = DPFIsland; PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview.island"; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = "Island/Info.plist"; MARKETING_VERSION = 0.10.0; CURRENT_PROJECT_VERSION = 14; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 18.0; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; TARGETED_DEVICE_FAMILY = 1; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; CODE_SIGNING_ALLOWED = NO; CODE_SIGNING_REQUIRED = NO; SUPPORTED_PLATFORMS = iphoneos; ARCHS = arm64; }; };
 
 AAA000000000000000000259 = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Views/Insights.swift"; sourceTree = "<group>"; };
 000000000000000000000263 = {isa = PBXBuildFile; fileRef = AAA000000000000000000259; };
@@ -364,7 +366,7 @@ AAA000000000000000000259 = {isa = PBXFileReference; lastKnownFileType = "sourcec
 		};
 		000000000000000000000006 = {
 			isa = PBXGroup;
-			children = (DDDDDDDDDDDDDDDDDDDDDDD2, DDDDDDDDDDDDDDDDDDDDDDD3, 000000000000000000000065, AAA000000000000000000259,  000000000000000000000258,  000000000000000000000066, 000000000000000000000067, 000000000000000000000068, 000000000000000000000069, 00000000000000000000006A, 00000000000000000000006B, 00000000000000000000006C, 00000000000000000000006D, 00000000000000000000006E, 00000000000000000000006F, 000000000000000000000070, 00000000000000000000012D, 00000000000000000000012E, 000000000000000000000191, 000000000000000000000192, 000000000000000000000130, 000000000000000000000136, 000000000000000000000137, 000000000000000000000007, );
+			children = (AA0000000000000000000900, DDDDDDDDDDDDDDDDDDDDDDD2, DDDDDDDDDDDDDDDDDDDDDDD3, 000000000000000000000065, AAA000000000000000000259,  000000000000000000000258,  000000000000000000000066, 000000000000000000000067, 000000000000000000000068, 000000000000000000000069, 00000000000000000000006A, 00000000000000000000006B, 00000000000000000000006C, 00000000000000000000006D, 00000000000000000000006E, 00000000000000000000006F, 000000000000000000000070, 00000000000000000000012D, 00000000000000000000012E, 000000000000000000000191, 000000000000000000000192, 000000000000000000000130, 000000000000000000000136, 000000000000000000000137, 000000000000000000000007, );
 			sourceTree = "<group>";
 		};
 		00000000000000000000000A = {
@@ -382,7 +384,7 @@ AAA000000000000000000259 = {isa = PBXFileReference; lastKnownFileType = "sourcec
 		00000000000000000000000C = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (000000000000000000000131, 000000000000000000000138, 000000000000000000000139, );
+			files = (AA0000000000000000000901, 000000000000000000000131, 000000000000000000000138, 000000000000000000000139, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		000000000000000000000014 = {
@@ -442,11 +444,12 @@ AAA000000000000000000259 = {isa = PBXFileReference; lastKnownFileType = "sourcec
 			buildSettings = {
 				PRODUCT_NAME = DPFInsight;
 				PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview";
-				CURRENT_PROJECT_VERSION = 12;
-				MARKETING_VERSION = "0.8.0";
+				CURRENT_PROJECT_VERSION = 14;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				MARKETING_VERSION = "0.10.0";
 				SWIFT_OBJC_BRIDGING_HEADER = "Transport/ELM.h";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Bluetooth łączy iPhone’a z adapterem OBD2 do odczytu parametrów auta i obsługi kodów usterek.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Sieć lokalna pozwala odczytywać parametry auta i obsługiwać kody usterek przez adapter OBD2 Wi-Fi.";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "App/Info.plist";
@@ -468,11 +471,12 @@ AAA000000000000000000259 = {isa = PBXFileReference; lastKnownFileType = "sourcec
 			buildSettings = {
 				PRODUCT_NAME = DPFInsight;
 				PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.preview";
-				CURRENT_PROJECT_VERSION = 12;
-				MARKETING_VERSION = "0.8.0";
+				CURRENT_PROJECT_VERSION = 14;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				MARKETING_VERSION = "0.10.0";
 				SWIFT_OBJC_BRIDGING_HEADER = "Transport/ELM.h";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Bluetooth łączy iPhone’a z adapterem OBD2 do odczytu parametrów auta i obsługi kodów usterek.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Sieć lokalna pozwala odczytywać parametry auta i obsługiwać kody usterek przez adapter OBD2 Wi-Fi.";
 				CODE_SIGNING_ALLOWED = NO;
                 CODE_SIGNING_REQUIRED = NO;
                 ARCHS = arm64;
@@ -498,11 +502,12 @@ AAA000000000000000000259 = {isa = PBXFileReference; lastKnownFileType = "sourcec
 			buildSettings = {
 				PRODUCT_NAME = DPFInsight;
 				PRODUCT_BUNDLE_IDENTIFIER = "pl.dpfinsight.mobile";
-				CURRENT_PROJECT_VERSION = 12;
-				MARKETING_VERSION = "0.8.0";
+				CURRENT_PROJECT_VERSION = 14;
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				MARKETING_VERSION = "0.10.0";
 				SWIFT_OBJC_BRIDGING_HEADER = "Transport/ELM.h";
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Wyszukiwanie i testowanie połączenia z Twoim adapterem OBD2 przez Bluetooth.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Test adaptera OBD2 pod wpisanym adresem w lokalnej sieci Wi-Fi.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Bluetooth łączy iPhone’a z adapterem OBD2 do odczytu parametrów auta i obsługi kodów usterek.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Sieć lokalna pozwala odczytywać parametry auta i obsługiwać kody usterek przez adapter OBD2 Wi-Fi.";
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "App/Info.plist";

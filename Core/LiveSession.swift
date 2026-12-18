@@ -1,4 +1,137 @@
 import Foundation
+#if os(iOS)
+import UIKit
+#endif
+struct ModuleRoute {
+    let tx: ELMCommand
+    let rx: ELMCommand
+    let title: String
+    init(_ tx: ELMCommand,_ rx: ELMCommand,_ title: String) {
+        self.tx = tx; self.rx = rx; self.title = title
+    }
+    static let all: [ModuleRoute] = [
+        ModuleRoute(.tx11,.rx11,"Silnik|Engine"),
+        ModuleRoute(.tx757,.rx757,"Tempomat ACC|ACC"),
+        ModuleRoute(.tx74F,.rx74F,"Kamera przednia i asystenci|Front assistance camera"),
+        ModuleRoute(.tx710,.rx710,"Brama komunikacyjna|Gateway"),
+        ModuleRoute(.tx773,.rx773,"Multimedia|Infotainment"),
+        ModuleRoute(.tx713,.rx713,"Hamulce ABS i ESP|ABS and ESC"),
+        ModuleRoute(.tx7E1,.rx7E1,"Skrzynia biegów|Transmission"),
+        ModuleRoute(.tx714,.rx714,"Zestaw wskaźników|Instruments"),
+        ModuleRoute(.tx715,.rx715,"Poduszki powietrzne|Airbags"),
+        ModuleRoute(.tx70E,.rx70E,"Centralna elektryka|Body electronics"),
+        ModuleRoute(.tx712,.rx712,"Wspomaganie kierownicy|Steering assist"),
+        ModuleRoute(.tx746,.rx746,"Klimatyzacja|Climate control"),
+        ModuleRoute(.tx70A,.rx70A,"Parkowanie|Parking"),
+        ModuleRoute(.tx74E,.rx74E,"Asystent zmiany pasa|Lane change"),
+        ModuleRoute(.tx769,.rx769,"Kamera cofania|Rear camera"),
+        ModuleRoute(.tx754,.rx754,"Poziomowanie świateł|Headlights"),
+        ModuleRoute(.tx730,.rx730,"Asystent świateł|High beam assist"),
+        ModuleRoute(.tx70F,.rx70F,"Napęd 4×4|All-wheel drive"),
+        ModuleRoute(.tx71D,.rx71D,"Napęd 4×4 II|All-wheel drive II"),
+        ModuleRoute(.tx772,.rx772,"Amortyzatory|Dampers"),
+        ModuleRoute(.tx755,.rx755,"Zawieszenie|Suspension"),
+        ModuleRoute(.tx74A,.rx74A,"Drzwi kierowcy|Driver door"),
+        ModuleRoute(.tx74B,.rx74B,"Drzwi pasażera|Passenger door"),
+        ModuleRoute(.tx752,.rx752,"Hamulec postojowy|Parking brake"),
+        ModuleRoute(.tx70B,.rx70B,"Ciśnienie opon|Tire pressure"),
+        ModuleRoute(.tx74C,.rx74C,"Fotel kierowcy|Driver seat"),
+        ModuleRoute(.tx74D,.rx74D,"Fotel pasażera|Passenger seat"),
+        ModuleRoute(.tx70D,.rx70D,"Komfort|Comfort"),
+        ModuleRoute(.tx718,.rx718,"Radio|Radio"),
+        ModuleRoute(.tx76C,.rx76C,"Nawigacja|Navigation"),
+        ModuleRoute(.tx76F,.rx76F,"Wzmacniacz|Sound system"),
+        ModuleRoute(.tx747,.rx747,"Przyczepa|Trailer"),
+        ModuleRoute(.tx728,.rx728,"Akumulator|Battery"),
+        ModuleRoute(.tx70C,.rx70C,"Kolumna kierownicy|Steering column"),
+        ModuleRoute(.tx751,.rx751,"Kąt skrętu|Steering angle"),
+        ModuleRoute(.tx732,.rx732,"Dostęp bezkluczykowy|Keyless access"),
+        ModuleRoute(.tx723,.rx723,"Klapa bagażnika|Tailgate"),
+        ModuleRoute(.tx72D,.rx72D,"Dach|Roof"),
+        ModuleRoute(.tx76A,.rx76A,"Ogrzewanie postojowe|Auxiliary heater"),
+        ModuleRoute(.tx71B,.rx71B,"Wyświetlacz HUD|Head-up display"),
+        ModuleRoute(.tx767,.rx767,"Telematyka|Telematics"),
+        ModuleRoute(.tx758,.rx758,"Przetwarzanie obrazu|Image processing"),
+        ModuleRoute(.tx756,.rx756,"Drugi radar ACC|Secondary ACC"),
+        ModuleRoute(.tx753,.rx753,"Wybierak biegów|Gear selector"),
+    ]
+}
+struct ModuleRead: Codable, Identifiable {
+    var id: String
+    var names: String
+    var codes: [String]?
+    var note: String
+    init(_ route: ModuleRoute, reply: String) {
+        id = String(route.tx.rawValue.suffix(3))
+        names = route.title
+        var bytes = [UInt8](repeating:0,count:64)
+        let n = Int(dpf_uds(reply,&bytes,64))
+        let flat = reply.filter { !$0.isWhitespace }
+        note = flat.contains("NODATA") ? "NO DATA" : (flat.hasPrefix("7F19") && flat.count == 6 ? "NRC " + flat.suffix(2) : "FORMAT")
+        guard n >= 3 else { return }
+        note = "OK"
+        codes = stride(from:3,to:n,by:4).filter { bytes[$0+3] & bytes[2] & 0xAF != 0 }.map { i in
+            let key = UInt16(bytes[i]) << 8 | UInt16(bytes[i+1])
+            return FaultScan.label(key) + String(format:"-%02X · %02X", Int(bytes[i+2]), Int(bytes[i+3] & bytes[2]))
+        }
+    }
+}
+struct VehicleSurvey: Codable, Identifiable {
+    var id = UUID()
+    var date = Date()
+    var modules = [ModuleRead]()
+    var finished = false
+    var responses: Int { modules.filter { $0.codes != nil }.count }
+    var faults: Int { modules.reduce(0) { $0 + ($1.codes?.count ?? 0) } }
+    var summary: String {
+        let header = "UDS 19 02 AF · " + date.ISO8601Format() + (finished ? "" : " · INCOMPLETE")
+        var lines = [header]
+        for row in modules {
+            let result = row.codes.map { $0.isEmpty ? "0" : $0.joined(separator:", ") } ?? row.note
+            lines.append([row.id,row.names,result].joined(separator:" "))
+        }
+        return lines.joined(separator:"\n")
+    }
+}
+struct ScanDelta: Identifiable {
+    let id:String
+    let name:String
+    var added = [String]()
+    var missing = [String]()
+    var changed = [String]()
+    var comparable = false
+}
+extension VehicleSurvey {
+    func differences(from old:VehicleSurvey) -> [ScanDelta] {
+        let ids = Set((old.modules+modules).map { $0.id })
+        var rows = [ScanDelta]()
+        for id in ids.sorted() {
+            let first = old.modules.first { $0.id == id }
+            let second = modules.first { $0.id == id }
+            guard first?.codes != nil || second?.codes != nil else { continue }
+            var row = ScanDelta(id:id,name:second?.names ?? first?.names ?? id)
+            if let a = first?.codes, let b = second?.codes {
+                row.comparable = true
+                let prior = Set(a.map { String($0.prefix(8)) })
+                let current = Set(b.map { String($0.prefix(8)) })
+                row.added = current.subtracting(prior).sorted()
+                row.missing = prior.subtracting(current).sorted()
+                row.changed = current.intersection(prior).filter { key in
+                    Set(a.filter { $0.hasPrefix(key) }) != Set(b.filter { $0.hasPrefix(key) })
+                }.sorted()
+            }
+            rows.append(row)
+        }
+        return rows
+    }
+}
+
+struct SignalPoint: Identifiable {
+    let id = Date()
+    let value: Double
+}
+enum ClearOutcome: String { case blocked, acknowledged, unconfirmed }
+
 
 enum Bus: String, CaseIterable {
     case automatic = "Auto", can11 = "11-bit", can29 = "29-bit"
@@ -60,6 +193,10 @@ struct FaultScan: Codable {
     var groups = [String:[String]]()
     var counters: [String:Int]?
     var previousStored: [String]?
+    var hasErasable: Bool {
+        guard let stored = groups["03"], let pending = groups["07"], count == stored.count else { return false }
+        return !stored.isEmpty || !pending.isEmpty
+    }
     var added: [String]? {
         guard let old = previousStored, let now = groups["03"] else { return nil }
         return Set(now).subtracting(old).sorted()
@@ -100,6 +237,7 @@ struct Capture {
     var times = [ELMCommand:Int]()
     var rawValues = [ELMCommand:Double]()
     mutating func add(_ cmd: ELMCommand, _ reply: String, ms: Int) {
+        guard cmd != .readUDS && cmd != .eraseEmissions else { return }
         times[cmd] = max(ms, times[cmd] ?? 0)
         // Never capture identity queries, adapter text or commands outside the read list.
         let key = cmd.rawValue
@@ -125,6 +263,18 @@ struct Capture {
 }
 
 struct LiveSession {
+    var survey: VehicleSurvey?
+    var wantSurvey = false
+    var abortSurvey = false
+    var inSurvey = false
+    var surveyBlocked = false
+    var clearOutcome: ClearOutcome?
+    var eraseRequest: Date?
+    var erasing = false
+    var busyTest: Bool { scanning || rescan || wantSurvey || inSurvey || erasing || eraseRequest != nil }
+    var pace: Int { UserDefaults.standard.integer(forKey:"pollMode") }
+    var focus: Metric?
+    var tracks = [Metric:[SignalPoint]]()
     var capture = Capture()
     var scan: FaultScan?
     var scanning = false
@@ -132,7 +282,7 @@ struct LiveSession {
     var extendedDone = false
     var conflict = false
     var detailedReport: String {
-        report + "\n" + (scan?.summary ?? "") + "\n" + capture.text
+        report + "\n" + (scan?.summary ?? "") + "\n" + (survey.map { $0.summary + "\n" } ?? "") + capture.text
     }
     static let oils: [ELMCommand] = [.oil,.oilEngine,.oilMeasured,.oilPulse,.oilSimple,.oilAlt,.oilVAG]
     static let extras: [ELMCommand] = [.rawPost1,.rawPost2,.rawPost3,.rawDelta]
@@ -209,7 +359,7 @@ struct LiveSession {
     var report: String {
         // Only fixed identifiers and outcome categories. Never include vehicle or network identifiers.
         let attempts = previousAttempts + [attempt]
-        return "DPF Insight 0.8.0\n" + attempts.joined(separator: "\n---\n")
+        return "DPF Insight 0.10.0\n" + attempts.joined(separator: "\n---\n")
     }
     func display(_ metric: Metric) -> String {
         if metric == .ecu && !part.isEmpty { return [part,software].filter { !$0.isEmpty }.joined(separator:" · ") }
@@ -226,7 +376,11 @@ struct LiveSession {
         }
         guard value.valid == 1 else { return }
         let x = value.first
-        func put(_ key: Metric, _ number: Double) { samples[key] = Sample(value: number, command: cmd) }
+        func put(_ key: Metric, _ number: Double) {
+            samples[key] = Sample(value: number, command: cmd)
+            tracks[key,default:[]].append(SignalPoint(value:number))
+            if tracks[key,default:[]].count > 90 { tracks[key]?.removeFirst() }
+        }
         switch cmd {
         case .powerLoad: put(.powerLoad,x)
         case .mapAir: put(.mapAir,x)
@@ -418,6 +572,79 @@ extension AdapterLink {
         return try await query(cmd)
     }
 
+    // Runs only on the existing serial reader. Always restore physical engine addressing.
+    private func surveyModules() async throws {
+        live.wantSurvey = false
+        guard live.bus == .can11, try await stationary() else { live.surveyBlocked = true; return }
+        live.surveyBlocked = false
+        live.inSurvey = true
+        live.abortSurvey = false
+        live.survey = VehicleSurvey()
+        defer { if !Task.isCancelled { live.inSurvey = false } }
+        for (index, route) in ModuleRoute.all.enumerated() {
+            if live.abortSurvey { break }
+            if index > 0 && index % 4 == 0 {
+                guard try await setEngine(), try await stationary() else { live.surveyBlocked = true; break }
+            }
+            guard try await ask(route.tx) == "OK", try await ask(route.rx) == "OK" else {
+                live.surveyBlocked = true
+                break
+            }
+            if live.abortSurvey { break }
+            let reply = try await ask(.readUDS)
+            live.survey?.modules.append(ModuleRead(route,reply:reply))
+        }
+        let restored = try await setEngine()
+        let complete = live.survey?.modules.count == ModuleRoute.all.count
+        live.survey?.finished = complete && restored
+        if let item = live.survey {
+            var list = journal.ledger.surveys ?? []
+            list.insert(item, at:0)
+            journal.ledger.surveys = Array(list.prefix(30))
+            let snapshot = live
+            journal.save(snapshot,at:Date())
+        }
+        if !restored { live.phase = .failed; throw CancellationError() }
+    }
+    private func setEngine() async throws -> Bool {
+        guard try await ask(.tx11) == "OK" else { return false }
+        return try await ask(.rx11) == "OK"
+    }
+    private func stationary() async throws -> Bool {
+        let speed = try await query(.speed)
+        live.apply(.speed,speed)
+        return speed.valid == 1 && speed.first == 0
+    }
+    private func eraseConfirmed(_ requested: Date) async throws {
+        live.eraseRequest = nil
+        live.erasing = true
+        live.clearOutcome = .blocked
+        defer { if !Task.isCancelled { live.erasing = false } }
+        guard live.bus == .can11, let old = live.scan, old.hasErasable,
+              abs(requested.timeIntervalSinceNow) < 10, !journal.writeFailed else { return }
+        guard try await setEngine() else { live.phase = .failed; throw CancellationError() }
+        try await scanEngine()
+        guard let fresh = live.scan, fresh.hasErasable, old.groups == fresh.groups,
+              !journal.writeFailed else { return }
+        var events = journal.ledger.clearEvents ?? []
+        events.insert(fresh,at:0)
+        journal.ledger.clearEvents = Array(events.prefix(20))
+        let snapshot = live
+        journal.save(snapshot,at:Date())
+        guard !journal.writeFailed, try await stationary() else { return }
+        let rpm = try await query(.rpm)
+        live.apply(.rpm,rpm)
+        guard rpm.valid == 1, rpm.first == 0, abs(requested.timeIntervalSinceNow) < 15 else { return }
+        #if os(iOS)
+        guard UIApplication.shared.applicationState == .active else { return }
+        #endif
+        live.clearOutcome = .unconfirmed
+        let result = try await ask(.eraseEmissions)
+        if result.filter({ !$0.isWhitespace }) == "44" { live.clearOutcome = .acknowledged }
+        live.survey = nil
+        try await Task.sleep(for:.milliseconds(800))
+        try await scanEngine()
+    }
     private func scanEngine() async throws {
         live.scanning = true
         defer { if !Task.isCancelled { live.scanning = false } }
@@ -504,15 +731,15 @@ extension AdapterLink {
             return
         }
         let fuel = try await query(.fuel)
-        // Stop immediately on a known non-diesel response.
-        if fuel.valid == 1 && ![4,19,23].contains(Int(fuel.first)) { live.phase = .failed; return }
+        // Allow engine diagnostics on other fuel types without applying diesel layouts.
+        let dieselCandidate = fuel.valid != 1 || [4,19,23].contains(Int(fuel.first))
         var accepted = [ELMCommand]()
         let standard: [ELMCommand] = [.regen,.delta,.temps,.rpm,.coolant,.oil,.speed,.volts,.egr]
         for cmd in standard {
             let response = try await query(cmd)
             if response.valid == 1 { accepted.append(cmd); live.apply(cmd,response) }
         }
-        let tryVAG = live.bus == .can11 && requested != .standard
+        let tryVAG = dieselCandidate && live.bus == .can11 && requested != .standard
         if tryVAG {
             let channels = try await detectVAG(requested, hasTemps: accepted.contains(.temps))
             accepted += channels
@@ -526,30 +753,37 @@ extension AdapterLink {
         }
         live.phase = .running
         observeCycle()
-        if live.number(.speed) == 0 { try await scanEngine() }
+
         var extensionQueue = LiveSession.extended
         if live.profile != .standard {
             extensionQueue += (LiveSession.oils + LiveSession.extras).filter { live.results[$0] == nil }
         }
-        let fast: Set<ELMCommand> = [.regen,.delta,.temps,.inlet,.outlet,.rpm,.speed,.calcA,.calcB]
+        let fast: Set<ELMCommand> = [.rpm,.speed]
         // Two additional passes interleaved with normal OBD polling, then stop probing.
         var recoveryCycles = tryVAG && live.profile == .standard ? [2, 6] : []
         live.retryingProfile = !recoveryCycles.isEmpty
         var ticks = 0
         var slowIndex = 0
+        var lastQuery = [ELMCommand:Date]()
         var checkMissing = [ELMCommand]()
         var checkedExtras = !tryVAG
         var misses = 0
         while !Task.isCancelled {
-            try await Task.sleep(for: .seconds(1))
+            try await Task.sleep(for: .milliseconds(live.pace == 1 ? 250 : 5))
 
             ticks += 1
-            if live.rescan || (live.scan == nil && live.number(.speed) == 0) {
-                if live.number(.speed) == 0 { try await scanEngine() }
-                else { live.rescan = false }
+            if let stamp = live.eraseRequest { try await eraseConfirmed(stamp) }
+            if live.rescan {
+                if try await stationary() { try await scanEngine() }
+                else {
+                    live.rescan = false
+                    live.wantSurvey = false
+                    live.surveyBlocked = true
+                }
             }
+            if live.wantSurvey { try await surveyModules() }
             // Limit auxiliary queries so DPF polling keeps running during the survey.
-            for _ in 0..<min(3, extensionQueue.count) {
+            for _ in 0..<min(1, extensionQueue.count) {
                 let cmd = extensionQueue.removeFirst()
                 let result = try await query(cmd)
                 if result.valid == 1 {
@@ -598,16 +832,30 @@ extension AdapterLink {
                     live.apply(cmd, result)
                 }
             }
-            // Avoid long pauses in RPM and temperature updates as more channels appear.
-            var batch = accepted.filter { fast.contains($0) }
+            // One slow job per pass. Check dashboard signals between jobs, avoiding starvation.
+            let focus = live.focus.flatMap { live.samples[$0]?.command }
             let slow = accepted.filter { !fast.contains($0) }
-            for _ in 0..<min(5, slow.count) {
-                batch.append(slow[slowIndex % slow.count])
-                slowIndex = (slowIndex + 1) % slow.count
+            let performance = live.pace == 2 && accepted.contains(.rpm) && accepted.contains(.speed)
+            var batch = [ELMCommand]()
+            if let focus, accepted.contains(focus) { batch.append(focus) }
+            for cmd in [ELMCommand.rpm,.speed] where accepted.contains(cmd) && !batch.contains(cmd) {
+                batch.append(cmd)
             }
+            if !slow.isEmpty && (!performance || ticks.isMultiple(of:2)) {
+                let cmd = slow[slowIndex % slow.count]
+                slowIndex += 1
+                if !batch.contains(cmd) { batch.append(cmd) }
+            }
+            if let urgent = accepted.first(where: { key in
+                guard [ELMCommand.regen,.temps,.inlet,.outlet,.delta,.calcA,.calcB].contains(key) else { return false }
+                let wait = key == .regen ? 1.8 : 3.5
+                return Date().timeIntervalSince(lastQuery[key] ?? .distantPast) > wait && !batch.contains(key)
+            }) { batch.append(urgent) }
             var received = false
             for cmd in batch {
-                let result = try await readWithRetry(cmd)
+                if live.wantSurvey || live.rescan || live.eraseRequest != nil { break }
+                let result = try await query(cmd)
+                lastQuery[cmd] = Date()
                 live.apply(cmd,result)
                 if result.valid == 1 { received = true }
             }
